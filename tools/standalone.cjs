@@ -6,7 +6,7 @@ const read=file=>readFileSync(at(file),'utf8');
 const icon='data:image/svg+xml;base64,'+Buffer.from(read('mark.svg')).toString('base64');
 const html=read('index.html')
   .replaceAll('mark.svg',icon)
-  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>\n'+read('style.css')+'\n</style>')
+  .replace(/<link rel="stylesheet" href="([a-z]+\.css)">/g,(_,file)=>'<style>\n'+read(file)+'\n</style>')
   .replace(/<script src="(src\/[a-z]+\.js)"><\/script>/g,(_,file)=>{
     const code=read(file);
     if(/<\/script/i.test(code))throw Error('Inline template error: '+file);

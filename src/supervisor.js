@@ -176,11 +176,14 @@
   const wellFormed = plan => plan?.area > 0 && [plan.area, plan.greenArea, plan.builtArea, plan.pathArea,
     plan.waterArea, plan.totalCost].every(v => Number.isFinite(v) && v >= 0)
     && Math.abs(plan.area - plan.greenArea - plan.builtArea - plan.pathArea - plan.waterArea) <= Math.max(0.1, plan.area * 0.001);
+  const missingBuilding=(p,item)=>['house','housing','public','industry','district'].includes(p.type)&&item?.builtArea===0;
   function review(p, plans, index) {
     const issues = [], reasons = [], plan = plans[index];
     const flag = (level, title, detail) => issues.push({level, title, detail});
     for (const msg of invalid(p)) flag('error', 'Parametrni tekshiring', msg);
     if (!wellFormed(plan)) flag('error', 'Hisob mos kelmadi', 'Maydonlar balansi yoki xarajatni qayta tekshiring.');
+    const incomplete=missingBuilding(p,plan);
+    if (incomplete) flag('warn','Variantda bino yo‘q','Tasdiqlash uchun CAD / BIM rejimida kamida bitta bino qo‘shing yoki boshqa variant tanlang.');
     if (!p.location?.trim()) flag('warn', 'Manzil kiritilmagan', 'Hududni aniqlash uchun shahar yoki tumanni kiriting.');
     if (!p.boundary?.length) flag('warn', p.areaOnly ? 'Kvadrat shakl faraz qilindi' : 'Chegara o‘lchamlar asosida tuzildi',
       'Haqiqiy kontur uchun KMZ, KML yoki GeoJSON faylini yuklang.');
@@ -193,22 +196,29 @@
     for (const file of p.files || []) if (file.warning) flag('warn', file.name, file.warning);
     flag('info', 'Mutaxassis tekshiruvi kerak', 'Topografiya, geologiya, seysmiklik, texnik shartlar va ShNQ/QMQga muvofiqlik tasdiqlanmagan.');
 
+    const geometry = p.rules && globalThis.JeyaRules ? plans.map(q=>JeyaRules.check(p,q)) : [];
+    if(geometry[index])issues.push(...geometry[index].issues);
     // First minimize the number of missed targets, then the relative shortfall.
     // Prefer the cheaper concept when feasible and the greener one on a tie.
     const candidates = plans.map((item, i) => {
       const over = p.rate && p.budget ? Math.max(0, item.totalCost / p.budget - 1) : 0;
       const gap = Math.max(0, (p.greenTarget || 0) - pct(item)) / 100;
-      return {item, i, missed: Number(over > 0) + Number(gap > 0), loss: over + gap};
-    }).filter(c => wellFormed(c.item)).sort((a, b) => a.missed - b.missed || a.loss - b.loss ||
+      const extra=geometry[i]?.issues.length||0;
+      const checks=geometry[i]?.checks||[];
+      const unknown=checks.filter(c=>c.limit!==null&&c.value===null).length;
+      const deviation=checks.reduce((sum,c)=>c.pass===false
+        ?sum+Math.abs(c.value-c.limit)/(c.limit||1):sum,0);
+      return {item, i, missed: Number(over > 0) + Number(gap > 0) + extra, unknown, loss: over + gap + deviation};
+    }).filter(c => wellFormed(c.item)&&!missingBuilding(p,c.item)).sort((a, b) => a.missed - b.missed || a.unknown-b.unknown || a.loss - b.loss ||
       (p.rate ? a.item.totalCost - b.item.totalCost : 0) || pct(b.item) - pct(a.item));
     const best = candidates[0];
     if (best) {
-      if (best.missed) reasons.push('Barcha maqsadlarga mos variant yo‘q. Bu variantda chetlanish eng kam.');
+      if (best.missed) reasons.push('Bu variantda bajarilmagan yoki aniqlanmagan shartlar soni '+best.missed+' ta. Nazorat bo‘limini tekshiring.');
       else if (p.rate) reasons.push('Maqsadlarga mos variantlar orasida xarajati eng past.');
-      else reasons.push('Yashil hudud ulushi eng yuqori.');
+      else reasons.push('Maqsadlarga mos variantlar orasida yashil hudud ulushi eng yuqori.');
       if (p.rate) reasons.push('Taxminiy xarajat ' + money(best.item.totalCost) + '.');
       reasons.push('Yashil hudud ' + fmt(pct(best.item)) + '%.');
-    } else reasons.push('Hisob tekshirilguncha variant tanlab bo‘lmaydi.');
+    } else reasons.push(incomplete?'Tavsiya uchun kamida bitta variantda bino bo‘lishi kerak.':'Hisob tekshirilguncha variant tanlab bo‘lmaydi.');
     const sections = ['GP — Bosh reja'];
     if (p.type !== 'road' && (p.type !== 'park' || plan?.builtArea)) {
       sections.push('AR — Arxitektura', 'KR — Konstruksiya');
@@ -217,7 +227,7 @@
     sections.push('VK / NVK — Suv va oqova', 'EL / ES — Elektr va yoritish', 'Landshaft va sug‘orish');
     if (['road', 'district', 'housing', 'industry'].includes(p.type)) sections.push('Yo‘l va drenaj');
     sections.push('Smeta');
-    return {issues, reasons, sections, recommendation: best?.i ?? index};
+    return {issues, reasons, sections, incomplete, recommendation: best?.i ?? null};
   }
 
   function ask(text, p, plans, index) {
@@ -260,8 +270,13 @@
     const greenest = /eng (?:kop )?yashil|koproq yashil/.test(t);
     if (cheapest && !p.rate) return respond('Narxlarni solishtirish uchun 1 m² bazaviy narxini kiriting.');
     let selected = choice ? current : audit.recommendation;
-    if (cheapest || greenest) selected = plans.reduce((best, item, i) =>
-      (cheapest ? item.totalCost < plans[best].totalCost : pct(item) > pct(plans[best])) ? i : best, 0);
+    if (cheapest || greenest) {
+      selected = plans.reduce((best, item, i) => {
+        if(!wellFormed(item)||missingBuilding(p,item))return best;
+        return best===null||(cheapest ? item.totalCost < plans[best].totalCost : pct(item) > pct(plans[best])) ? i : best;
+      },null);
+      if(selected===null)return respond(audit.reasons.join(' '));
+    }
     if ((choice || cheapest || greenest || /tavsiya/.test(t)) &&
       /\b(?:tanla|och|otkaz|korsat|almashtir)(?:ing|ng)?\b/.test(t) && plans[selected]) {
       return {index: selected, reply: summary(plans[selected], selected)};
@@ -269,7 +284,7 @@
     if (cheapest || greenest || (choice && !question)) return respond(summary(plans[selected], selected));
     const mode = intent(t);
     if (mode === 'compare') return respond(plans.map(summary).join('\n'));
-    if (mode === 'recommend') return respond(label(audit.recommendation) + ' varianti. ' + audit.reasons.join(' '));
+    if (mode === 'recommend') return respond((audit.recommendation===null?'':label(audit.recommendation)+' varianti. ')+audit.reasons.join(' '));
     if (mode === 'cost') return respond(p.rate ? 'Dastlabki xarajat ' + money(plan.totalCost) + '. ' +
       (p.budget ? (plan.totalCost > p.budget ? 'Limitdan oshadi. ' : 'Limit doirasida. ') : 'Budjet belgilanmagan. ') +
       'Bu hisob bazaviy narx va shartli koeffitsiyentlarga tayanadi.' : 'Avval 1 m² bazaviy narxini kiriting.');

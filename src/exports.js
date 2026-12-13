@@ -449,6 +449,20 @@ ${rows.some(b=>b.box?.inner) ? '<p><small>DXF chizmasidagi 0,20 m ichki kontur s
 </div>`;
   }
 
+  function limitSchedule(p,m) {
+    if (!p.rules || !globalThis.JeyaRules) return '';
+    const active=JeyaRules.check(p,m).checks.filter(c=>c.limit!==null);
+    if (!active.length) return '';
+    const rows=active.map(c=>{
+      const sense=['setback','gap'].includes(c.key)?'≥':'≤';
+      const status=c.pass===null?'Aniqlanmadi':c.pass?'Bajarildi':'Bajarilmadi';
+      return '<tr><td>'+esc(c.label)+'</td><td>'+sense+' '+display(c.limit,6)+' '+c.unit+
+        '</td><td>'+(c.value===null?'—':display(c.value,6)+' '+c.unit)+'</td><td>'+status+'</td></tr>';
+    });
+    return '<h2>Topshiriq bo‘yicha tekshiruv</h2><p>Foydalanuvchi kiritgan manba va band — '+
+      esc(active[0].source||'ko‘rsatilmagan')+'.</p><table><thead><tr><th>Ko‘rsatkich</th>'+
+      '<th>Chegara</th><th>Hisob</th><th>Natija</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+  }
   function report(p, m) {
     const list = warnings(p,m);
     return `<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -482,6 +496,7 @@ ${schedule(m)}
 ${(m.costLines || []).map(i => `<tr><td>${esc(i.name)}</td><td>${display(i.quantity,3)}</td><td>${esc(i.unit)}</td><td>${display(i.factor,5)}</td><td>${p.rate > 0 ? display(i.amount,0) : '—'}</td></tr>`).join('')}
 </tbody><tfoot><tr><th colspan="4">Taxminiy jami</th><th>${p.rate > 0 ? display(m.totalCost,0) : '—'}</th></tr></tfoot></table>
 </div></div>
+${limitSchedule(p,m)}
 <h2>Tekshiruv va cheklovlar</h2><p>${notice}</p>
 ${list.length ? '<ul>' + list.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : ''}
 </section></html>`;

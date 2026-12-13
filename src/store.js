@@ -5,9 +5,12 @@
   const types={park:'Bog‘ va landshaft',house:'Yakka tartibdagi uy',housing:'Turar joy majmuasi',public:'Jamoat binosi',industry:'Sanoat binosi',road:'Yo‘l va infratuzilma',district:'Shaharcha'};
   const limits={width:[5,10000],depth:[5,10000],pathWidth:[.5,30],floors:[1,100],greenTarget:[0,100],budget:[0,1e15],rate:[0,1e9]};
   const templates={park:[200,150,1,3,65],house:[20,30,2,1.5,30],housing:[150,120,7,2.5,35],public:[85,70,3,2.5,30],industry:[240,160,1,3,20],road:[500,70,1,3,30],district:[450,320,5,3,40]};
+  // Some local HTTP deployments have getRandomValues but no randomUUID.
+  const uid=()=>crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    n=>n.toString(16).padStart(2,'0')).join('');
   function empty(type='park'){
     const [width,depth,floors,pathWidth,greenTarget]=templates[type];
-    return {name:'',location:'',brief:'',type,width,depth,floors,pathWidth,greenTarget,budget:0,rate:0,files:[],approved:false};
+    return {modelId:uid(),name:'',location:'',brief:'',type,width,depth,floors,pathWidth,greenTarget,budget:0,rate:0,files:[],approved:false};
   }
   const sample={...empty(),name:'Chinor bog‘i',location:'Toshkent viloyati',sample:true,rate:80000,budget:2400000000,
     brief:'200 × 150 m maydonda ko‘l, sayr yo‘laklari va kichik pavilonli park. Yashil hudud kamida 65%.',exampleRate:true};
@@ -22,7 +25,7 @@
     return p;
   }
   function createBook(){
-    return {active:0,projects:[{history:[{at:Date.now(),why:'Namuna yaratildi',p:structuredClone(sample),index:0}]}]};
+    return {active:0,projects:[{history:[{at:Date.now(),why:'Namuna yaratildi',p:{...structuredClone(sample),modelId:uid()},index:0}]}]};
   }
   function current(book){return book.projects[book.active].history.at(-1)}
   function record(book,p,index,why,options={}){
@@ -35,6 +38,7 @@
       if(index!==prev.index||JSON.stringify(p)!==JSON.stringify(prev.p))throw Error('O‘zgarishlarni saqlang va qayta tanlang.');
       const plans=JeyaEngine.generate(p);
       const review=JeyaSupervisor.review(p,plans,index);
+      if(review.incomplete)throw Error('Tasdiqlash uchun avval bino qo‘shing.');
       if(review.issues.some(x=>x.level==='error'))throw Error('Avval nazoratdagi xatolarni tuzating.');
       snapshot.p.approved=true;snapshot.p.approvedAt=now;
     }
@@ -54,7 +58,15 @@
     });
     return new Promise((resolve,reject)=>{
       const req=db.transaction('studio').objectStore('studio').get('book-v1');
-      req.onsuccess=()=>resolve(req.result||createBook());req.onerror=()=>{db=undefined;reject(req.error)};
+      req.onsuccess=()=>{
+        const book=req.result||createBook();
+        for(const project of book.projects){
+          const id=project.history.at(-1).p.modelId||uid();
+          for(const item of project.history)item.p.modelId??=id;
+        }
+        resolve(book);
+      };
+      req.onerror=()=>{db=undefined;reject(req.error)};
     });
   }
   async function save(book){
@@ -65,5 +77,5 @@
       tx.objectStore('studio').put(book,'book-v1');
     });
   }
-  globalThis.JeyaStore={types,limits,templates,empty,validate,current,createBook,record,open,save};
+  globalThis.JeyaStore={types,limits,templates,uid,empty,validate,current,createBook,record,open,save};
 })();

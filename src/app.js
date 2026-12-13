@@ -52,7 +52,8 @@ function choose(item){
   picked=item;
   const pick=$('#pick');pick.hidden=!item;
   if(item)pick.innerHTML='<span><strong>'+esc(item.name)+'</strong> · '+
-    (item.kind==='tree'?'Balandligi '+fmt(item.height)+' m':fmt(JeyaEngine.area(item.points))+' m²'+(item.floors?' · '+item.floors+' qavat':'')+(item.width?' · '+fmt(item.width)+' m':''))+'</span>'+btn('unpick','','X','icon','aria-label="Tanlovni bekor qilish"');
+    (item.kind==='tree'?'Balandligi '+fmt(item.height)+' m':fmt(JeyaEngine.area(item.points))+' m²'+(item.floors?' · '+item.floors+' qavat':'')+(item.width?' · '+fmt(item.width)+' m':''))+'</span>'+
+    (item.kind==='building'?btn('cad','CAD','PencilLine','secondary'):'')+btn('unpick','','X','icon','aria-label="Tanlovni bekor qilish"');
   invalidate();
 }
 function previews(selector='[data-preview]'){
@@ -91,13 +92,15 @@ function render(usePlans){
   renderSide();choose(null);previews();updateCamera();
 }
 function commit(next,i,why,options={},prepared){
+  if(next.cadType&&next.cadType!==next.type&&Object.values(next.cad||{}).some(list=>list.length))
+    throw Error('Obyekt turi o‘zgardi. Parametrlarda CAD tahrirlarini ajrating yoki yangi loyiha yarating.');
   const qs=prepared||JeyaEngine.generate(JeyaStore.validate(next));
   if(JeyaSupervisor.review(next,qs,i).issues.some(t=>t.level==='error'))throw Error('Hisoblashda xato bor. O‘lchamlar va qiymatlarni tekshiring.');
   const wasApproved=p?.approved;
   JeyaStore.record(book,next,i,why,options);
   close();
   if(options.newProject){tab='summary';messages=[]}
-  if(!prepared)resetView();render(qs);save();
+  if(!prepared&&!options.retainView)resetView();render(qs);save();
   if(!options.approve&&wasApproved&&!options.newProject)toast('O‘zgarish saqlandi. Konsepsiyani qayta tasdiqlang.');
 }
 function switchPlan(i){
@@ -118,14 +121,14 @@ function renderSide(){
    rows.map(([label,n,col])=>'<div class="stat area-row"><i style="background:'+col+'"></i><span>'+label+'</span><small>'+fmt(n,0)+' m²</small><b>'+fmt(n/plan.area*100)+'%</b></div>').join('')+
    '<hr>'+btn('cost','<div><span>Dastlabki qiymat</span><strong class="'+(exceeds?'over':'')+'">'+cost(plan)+'</strong></div>'+svg('ChevronRight',17),'','cost')+
    (p.rate&&p.budget?'<div class="budget"><div style="width:'+Math.min(100,plan.totalCost/p.budget*100)+'%" class="'+(exceeds?'over':'')+'"></div></div><div class="cap"><span>'+(p.exampleRate?'Namunaviy budjet':'Budjet')+'</span> '+amount(p.budget)+' so‘m</div>':'')+
-   '<hr>'+btn('chat','<div><b>JEYA Supervisor</b><p>'+esc(audit.recommendation===index?'Tavsiya etilgan variant.':letters[audit.recommendation]+' variantini ham ko‘rib chiqing.')+'</p></div>'+svg('ChevronRight',16),'Sparkles','advisor')+
+   '<hr>'+btn('chat','<div><b>JEYA Supervisor</b><p>'+esc(audit.recommendation===null?'Nazoratni tekshiring.':audit.recommendation===index?'Tavsiya etilgan variant.':letters[audit.recommendation]+' variantini ham ko‘rib chiqing.')+'</p></div>'+svg('ChevronRight',16),'Sparkles','advisor')+
    '</section><div class="side-bottom">'+btn('edit','Parametrlar','SlidersHorizontal','secondary')+
    (p.approved?btn('prep','Keyingi bosqich','ArrowRight','primary'):btn('approve','Tasdiqlash','Check','primary'))+'</div>';
 }
 function chatUI(){
   $('#details').innerHTML='<section class="scroll chat"><div class="ai-logo">'+svg('Sparkles',26)+'</div><h2>JEYA Supervisor</h2>'+
   note('Mahalliy yordamchi buyruqlarni taniydi va loyiha parametrlarini tekshiradi.')+
-  '<div class="bubble">'+letters[audit.recommendation]+' variantni tavsiya qilaman. '+esc(audit.reasons.join(' '))+'</div>'+
+  '<div class="bubble">'+(audit.recommendation===null?'':letters[audit.recommendation]+' variantni tavsiya qilaman. ')+esc(audit.reasons.join(' '))+'</div>'+
   ['Variantlarni solishtir','Kamchiliklar','Yo‘lak eni 3,5 m'].map(s=>btn('suggest',s,'','tag','data-text="'+s+'"')).join('')+
   messages.map(([who,s])=>'<div class="bubble '+who+'">'+esc(s)+'</div>').join('')+'</section>'+
   '<form id="ask"><input id="question" required autocomplete="off" maxlength="600" placeholder="Savol yoki buyruq…" aria-label="Savol yoki buyruq">'+
@@ -152,7 +155,7 @@ function compare(){
     '<canvas data-preview="'+i+'" class="top-view"></canvas><h2>'+esc(q.name)+'</h2><p class="description">'+esc(q.description)+'</p>'+
     stat('Yashil hudud',fmt(q.greenPercent)+'%')+stat('Daraxtlar',fmt(q.treeCount)+' ta')+stat('Bino izi',fmt(q.builtArea)+' m²')+stat('Suv',fmt(q.waterArea)+' m²')+stat('Yo‘l va maydon',fmt(q.pathArea)+' m²')+stat('Qiymat',cost(q))+
     btn('variant',index===i?'Tanlangan':'Tanlash',index===i?'Check':'ArrowRight',index===i?'primary':'secondary','data-i="'+i+'"')+'</article>').join('')+'</div>'+
-    note('JEYA tavsiyasi · '+letters[audit.recommendation]+' variant. '+esc(audit.reasons.join(' '))+' '+esc(plan.areaMethod)),true);
+    note((audit.recommendation===null?'':'JEYA tavsiyasi · '+letters[audit.recommendation]+' variant. ')+esc(audit.reasons.join(' '))+' '+esc(plan.areaMethod)),true);
   previews('.compare canvas');
 }
 function costs(){
@@ -179,7 +182,7 @@ function editor(isNew=false,upload=false){
     '<div class="form-block">'+title('03 · O‘lchamlar va maqsad')+
     '<div id="origin"></div><div class="pair">'+Object.entries(fields).map(([k,v])=>field(k,v)).join('')+'</div>'+
     '<p class="note" id="basis"></p>'+note('Narx va budjet uchun 0 kiritilsa, ular belgilanmagan hisoblanadi. Yashil hudud ulushi maqsad sifatida tekshiriladi. Tahlil natijasini saqlashdan oldin ko‘rib chiqing.')+
-    '<div id="project-area"></div></div></div>'+
+    '<div id="project-area"></div><label class="task" id="reset-cad" hidden><input type="checkbox" id="clear-cad">Barcha variantlarda CAD tahrirlarini olib tashlash</label><p id="cad-advice" class="note"></p></div></div>'+
     '<div class="modal-bottom">'+btn('close','Bekor qilish','','secondary')+'<button type="submit" class="primary" id="prepare">'+svg('WandSparkles')+'3 ta variant yaratish</button></div></form>',true);
   const form=$('#editor');fillForm();
   form.elements.type.onchange=()=>{
@@ -203,7 +206,12 @@ function editor(isNew=false,upload=false){
     try{
       readForm();draft.name=draft.name.trim();delete draft.manual;
       delete draft.sample;
-      commit(draft,fresh?(backupIndex??0):index,fresh?'Loyiha yaratildi':'Parametrlar yangilandi',{newProject:fresh});
+      const next={...draft};
+      if($('#clear-cad').checked)delete next.cad;
+      if(Object.values(next.cad||{}).some(list=>list.length)&&next.cadType&&next.cadType!==next.type)
+        throw Error('Obyekt turini almashtirish uchun avval CAD tahrirlarini ajrating.');
+      if(!next.cad)delete next.cadType;
+      commit(next,fresh?(backupIndex??0):index,fresh?'Loyiha yaratildi':'Parametrlar yangilandi',{newProject:fresh});
       activePanel(false);toast('3 ta variant tayyor. Natijalarni solishtiring.');
     }catch(e){problem(e)}
   };
@@ -224,6 +232,9 @@ function fillForm(){
   areaInfo();fileList();
 }
 function areaInfo(){
+  const edited=Object.values(draft.cad||{}).some(list=>list.length);
+  $('#reset-cad').hidden=!edited;
+  $('#cad-advice').textContent=edited?'Tahrirlangan binolar o‘z joyi, o‘lchami va qavatlarini saqlaydi. Umumiy qavatlar soni faqat qolgan binolarga qo‘llanadi.':'';
   $('#origin').innerHTML=draft.site?'<div class="notice">'+esc(draft.site.crs)+' · '+draft.boundary.length+' nuqta '+btn('manual','Chegarani ajratish','','tag')+'</div>':draft.areaOnly?note('Maydon bo‘yicha kvadrat shakl qabul qilindi.','warn'):'';
   $('#basis').textContent=draft.exampleRate?'Namunaviy bazaviy narx ishlatilmoqda. Haqiqiy qiymatni kiriting.':'';
   const n=draft.site?.area||draft.width*draft.depth;
@@ -252,7 +263,7 @@ async function loadFiles(files){
         const {site,...fileMeta}=await JeyaIO.read(file);
         if(token!==operation||!modal.open)return;
         readForm();
-        fileMeta.id=crypto.randomUUID();
+        fileMeta.id=JeyaStore.uid();
         if(site){
           if(acceptedSite)throw Error('Bir vaqtda faqat bitta chegara tanlang.');
           if([site.width,site.depth].some(x=>x<5||x>10000))throw Error('Chegara eni va bo‘yi 5 – 10 000 m oralig‘ida bo‘lishi kerak.');
@@ -290,8 +301,8 @@ const stages=['Boshlang‘ich ma’lumotlar','Hudud tahlili','Konsepsiya variant
 function review(){
   show('Loyiha nazorati','<div class="form-grid"><section>'+title('Loyihalash tartibi')+
     stages.map((label,i)=>'<div class="step '+(i===(p.approved?4:2)?'now':'')+'"><b>'+String(i+1).padStart(2,'0')+'</b>'+label+'<small>'+
-    (i===0?'Kiritildi':i===1?'Dastlabki':i===2?'3 variant':i===3?(p.approved?'Tasdiqlandi':'Kutilmoqda'):i===4&&p.approved?'Ro‘yxat':svg('LockKeyhole',14))+'</small></div>').join('')+
-    note('05–10-bosqichlarning to‘liq ishchi loyihalash vositalari ishlab chiqish rejasida.')+'</section>'+
+    (i===0?'Kiritildi':i===1?'Dastlabki':i===2?'3 variant':i===3?(p.approved?'Tasdiqlandi':'Kutilmoqda'):i===4&&p.approved?'Ro‘yxat':i===5?'Eskiz modeli':svg('LockKeyhole',14))+'</small></div>').join('')+
+    note('CAD / BIM rejimida bino konturlari va qavatlari tahrirlanadi. Ishchi loyiha uchun ekspert tekshiruvi kerak.')+btn('cad','CAD / BIM','DraftingCompass','secondary')+'</section>'+
     '<section>'+title('JEYA Supervisor')+alerts()+title('Tavsiya etilgan bo‘limlar')+
     audit.sections.map(s=>'<div class="section-item">'+esc(s)+'</div>').join('')+'</section></div>'+
     '<div class="modal-bottom">'+btn('edit','Parametrlar','SlidersHorizontal','secondary')+(p.approved?btn('prep','Tayyorgarlik','ListChecks','primary'):btn('approve','Tanlovni ko‘rish','Check','primary'))+'</div>',true);
@@ -303,7 +314,7 @@ function approve(){
   if(p.approved)return;
   show('Konsepsiyani tasdiqlash','<h2>'+letters[index]+' · '+esc(plan.name)+'</h2>'+stat('Maydon',area(plan.area))+stat('Dastlabki qiymat',cost(plan))+
     alerts()+note('Bu tanlov faqat hozirgi eskizga tegishli. Qurilish yoki me’yoriy muvofiqlik uchun mas’ul mutaxassis xulosasi zarur. Keyingi o‘zgarishlar yangi tasdiqni talab qiladi.')+
-    '<div class="modal-bottom">'+btn('close','Ortga','','secondary')+btn('confirm','Tanlovni tasdiqlayman','Check','primary')+'</div>');
+    '<div class="modal-bottom">'+btn('close','Ortga','','secondary')+(audit.incomplete?btn('cad','Bino qo‘shish','Plus','primary'):btn('confirm','Tanlovni tasdiqlayman','Check','primary'))+'</div>');
 }
 function prep(){
   if(!p.approved)throw Error('Avval konsepsiyani tasdiqlang.');
@@ -327,7 +338,37 @@ function historyList(){
   const history=book.projects[book.active].history;
   show('Loyiha tarixi',note('Oxirgi 40 ta holat saqlanadi. Eski holat yangi nusxa sifatida tiklanadi va qayta tasdiqlashni talab qiladi.')+
     history.map(({p,at,index,why},i)=>'<div class="file-item">'+svg(p.approved?'CircleCheck':'History')+'<div><b>'+esc(why)+'</b><p>'+date(at)+' · '+letters[index]+' variant · '+fmt(p.width,2)+' × '+fmt(p.depth,2)+' m</p></div>'+
-    (i===history.length-1?'<small>Joriy</small>':btn('restore','Tiklash','','tag','data-i="'+i+'"'))+'</div>').reverse().join(''));
+    (i===history.length-1?'<small>Joriy</small>':btn('diff','Farqi','','tag','data-i="'+i+'"')+btn('restore','Tiklash','','tag','data-i="'+i+'"'))+'</div>').reverse().join(''));
+}
+function difference(i){
+  const old=book.projects[book.active].history[i],before=JeyaEngine.preview(old.p,old.index);
+  const diff=JeyaRevision.compare(before,plan);
+  const pair=(label,a,b)=>stat(label,fmt(a,3)+' → '+fmt(b,3));
+  const labels={width:'Eni, m',depth:'Bo‘yi, m',x:'X, m',y:'Y, m',angle:'Burilish, °',floors:'Qavatlar',levelHeight:'Qavat balandligi, m',name:'Nomi'};
+  const value=v=>typeof v==='number'?fmt(v,4):esc(v);
+  const comparable=old.index===index&&old.p.type===p.type;
+  const limitsA=JeyaRules.validate(old.p.rules),limitsB=JeyaRules.validate(p.rules);
+  const limitLabels={setback:'Chegaradan masofa, m',gap:'Binolar oralig‘i, m',height:'Balandlik, m',far:'FAR',coverage:'Qurilish izi, %',source:'Manba va band'};
+  const limitsChanged=Object.keys(limitLabels).filter(k=>limitsA[k]!==limitsB[k]).map(k=>
+    '<p>'+limitLabels[k]+' · '+value(limitsA[k]??'—')+' → '+value(limitsB[k]??'—')+'</p>').join('');
+  const edits=diff.map(({before:a,after:b,fields})=>'<div class="diff-list"><b>'+esc((b||a).name)+
+    (a&&b?'':b?' · qo‘shildi':' · olib tashlandi')+'</b>'+fields.map(k=>'<p>'+labels[k]+' · '+value(a[k])+' → '+value(b[k])+'</p>').join('')+'</div>').join('');
+  show('Versiyalar farqi',note(date(old.at)+' · '+letters[old.index]+' variant → Joriy '+letters[index]+' variant')+
+    pair('Qurilish izi, m²',before.builtArea,plan.builtArea)+pair('Qavatlar maydoni, m²',before.floorArea,plan.floorArea)+
+    pair('Yashil ulush, %',before.greenPercent,plan.greenPercent)+pair('Daraxtlar',before.treeCount,plan.treeCount)+
+    (p.rate&&old.p.rate?pair('Qiymat, so‘m',before.totalCost,plan.totalCost):'')+
+    (limitsChanged?'<div class="diff-list"><b>Cheklovlar</b>'+limitsChanged+'</div>':'')+
+    (comparable?(edits||note('Bino parametrlari bir xil.')):note('Turli variantlar uchun umumiy ko‘rsatkichlar solishtirildi.'))+
+    '<div class="modal-bottom">'+btn('history','Tarix','History','secondary')+btn('restore','Tiklash','RotateCw','primary','data-i="'+i+'"')+'</div>');
+}
+function cad(){
+  const id=picked?.kind==='building'?picked.id:undefined;
+  close();activePanel(false);
+  JeyaCad.open(p,index,id,(next,reason)=>{
+    next.cadType=next.type;
+    commit(next,index,reason,{retainView:true});tab='summary';renderSide();
+    if(!next.sample)messages=[];
+  });
 }
 function projects(){
   show('Loyihalar',book.projects.map(({history},i)=>{const {at,p}=history.at(-1);return btn('open','<div><b>'+esc(p.name)+'</b><p>'+date(at)+' · '+esc(types[p.type])+'</p></div>'+svg(book.active===i?'Check':'ChevronRight'),'FolderOpen','file-item','data-i="'+i+'"')}).join('')+
@@ -340,14 +381,16 @@ const formats={
   csv:['FileSpreadsheet','CSV','Dastlabki qiymat jadvali','text/csv'],
   png:['Camera','PNG','Joriy ko‘rinish','image/png'],
   jpg:['Image','JPG','Joriy ko‘rinish','image/jpeg'],
-  ifc:['Building2','IFC4','Bino hajmlari va kontur','application/x-step'],
+  ifc:['Building2','IFC4','Qavatlar, tashqi devor va plitalar','application/x-step'],
   glb:['Boxes','GLB','3D konseptual model','model/gltf-binary'],
   geojson:['Map','GeoJSON','Geografik koordinatalar','application/geo+json'],
   json:['FileJson','JEYA · JSON','Parametrlar va mahalliy chegara','application/json']
 };
 function exportList(){
   show('Eksport',note(esc(p.name)+' · '+letters[index]+' variant · '+(p.approved?'Tanlangan konsepsiya':'Tasdiqlanmagan eskiz'))+
-    '<div class="export-grid">'+Object.entries(formats).filter(([k])=>k!=='geojson'||p.site?.crs==='WGS84').map(([key,[icon,label,help]])=>
+    '<div class="export-grid">'+(JeyaRevision.buildings(plan).length?
+    btn('sheet','<div><b>AR · A3</b><p>Reja, fasad va kesim · SVG / PDF</p></div>','PencilRuler','file-item'):'')+
+    Object.entries(formats).filter(([k])=>k!=='geojson'||p.site?.crs==='WGS84').map(([key,[icon,label,help]])=>
       btn('download','<div><b>'+label+'</b><p>'+help+'</p></div>',icon,'file-item','data-key="'+key+'"')).join('')+'</div>'+
     note('Fayllar dastlabki o‘rganish uchun mo‘ljallangan. IFC4 va GLB mahalliy koordinatalardagi soddalashtirilgan modellardir. Hisobotga topshiriq va nazorat qaydlari kiritiladi.'));
 }
@@ -373,7 +416,7 @@ function download(k){
   const project={...p,warnings:audit.issues.map(i=>i.detail)};
   if(p.site?.crs==='LOCAL')project.warnings.push('Masshtab rasmdan olindi. Chegarani geodezik o‘lchov bilan tekshiring.');
   if(p.exampleRate)project.warnings.push('Namunaviy bazaviy narx ishlatilgan.');
-  const data=k==='json'?JSON.stringify({jeyaVersion:1,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
+  const data=k==='json'?JSON.stringify({jeyaVersion:2,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
     (['ifc','glb'].includes(k)?JeyaModel:JeyaExport)[k](project,plan);
   deliver(new Blob([data],{type}),k==='report'?'html':k);
 }
@@ -381,8 +424,12 @@ async function loadSnapshot(file){
   if(file.size>2000000)return false;
   let raw;
   try{raw=JSON.parse(await file.text())}catch{return false}
-  if(raw?.jeyaVersion!==1)return false;
+  if(![1,2].includes(raw?.jeyaVersion))return false;
   const x=raw.project,d=JeyaStore.empty();
+  if(!x||typeof x!=='object')throw Error('Loyiha ma’lumoti topilmadi.');
+  if(typeof x.modelId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x.modelId))d.modelId=x.modelId;
+  if(x.cad!==undefined){d.cad=x.cad;d.cadType=x.type}
+  if(x.rules!==undefined)d.rules=JeyaRules.validate(x.rules);
   for(const key of Object.keys(limits))d[key]=x[key];
   for(const k of ['name','location','brief','type']){
     if(typeof x[k]!=='string')throw Error('JEYA fayli to‘liq emas.');
@@ -402,11 +449,12 @@ async function loadSnapshot(file){
   if(d.site)Object.assign(d.site,{area:concept.area,width:d.width,depth:d.depth});
   if(!modal.open||!$('#editor'))return true;
   backupIndex=[0,1,2].includes(raw.index)?raw.index:0;
-  draft=d;fresh=true;fillForm();$('#parsed').textContent='JEYA nusxasi ochildi. Alohida loyiha sifatida saqlanadi.';return true;
+  draft=d;fresh=true;$('#clear-cad').checked=false;fillForm();$('#parsed').textContent='JEYA nusxasi ochildi. Alohida loyiha sifatida saqlanadi.';return true;
 }
 const handlers={
   home:()=>{close();activePanel(false);tab='summary';renderSide()},
-  projects,history:historyList,approve,prep,review,compare,cost:costs,layers,close,
+  projects,history:historyList,diff:b=>difference(+b.dataset.i),approve,prep,review,compare,cost:costs,layers,close,cad,
+  sheet:()=>JeyaCad.sheet(p,plan,picked?.id),
   summary:()=>{tab='summary';renderSide()},chat:()=>{tab='chat';renderSide();$('#question').focus()},
   panel:()=>{activePanel(true)},'close-side':()=>activePanel(false),
   new:()=>editor(true),import:()=>editor(false,true),edit:()=>editor(),
@@ -438,6 +486,7 @@ const handlers={
     '<h3>2 · Ko‘rinish</h3>'+note('3D rejimida tortib aylantiring. G‘ildirak bilan yaqinlashtiring. Shift tugmasini bosib suring. Ikki barmoq bilan masshtabni o‘zgartiring. Obyektni bossangiz uning ma’lumotlari chiqadi. Chizg‘ich yerdagi ikki nuqta orasini o‘lchaydi.')+
     '<h3>3 · Qaror</h3>'+note('Variantlar va ogohlantirishlarni tekshiring. Konsepsiya tasdiqlangach, loyihaoldi ro‘yxati ochiladi. Har qanday yangi tahrir qayta tasdiqlanadi.')+
     '<h3>4 · Saqlash</h3>'+note('Loyihalar shu qurilma va brauzerda saqlanadi. JSON nusxa parametrlarni saqlaydi. Uni fayl sifatida qayta ochish mumkin. Brauzer ma’lumotlarini tozalash mahalliy tarixni ham o‘chiradi.')+
+    '<h3>5 · CAD / BIM</h3>'+note('Binoni tanlang. Burchaklardan tortib o‘lchamni, doira orqali burilishni o‘zgartiring. Aniq qiymatlarni panelda kiriting. Cheklovlar barcha variantlarga qo‘llanadi. AR · A3 tugmasi chizmani ochadi. Saqlash yangi versiya yaratadi.')+
     btn('new','Yangi loyiha','Plus','primary'))
 };
 function theme(light){

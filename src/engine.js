@@ -605,7 +605,10 @@
     const costFactor=costLines.reduce((s,v)=>s+v.factor*v.quantity,0)/siteArea;
     if(trees.length===340) warnings.push('Katta hududda 340 tagacha daraxt sxematik ko‘rsatiladi. To‘liq dendroreja talab etiladi.');
     if(!Number.isSafeInteger(totalCost)) warnings.push('Yirik summa yaxlitlangan. Smetani aniqlashtiring.');
-    return {index,name,description,boundary,area:siteArea,greenArea,greenPercent,builtArea,waterArea,pathArea,
+    const summary=p.cad?.[index]?.length?
+      'CAD · '+items.filter(item=>item.kind==='building').length+' ta bino, qavatlar maydoni '+
+        floorArea.toLocaleString('uz-UZ',{maximumFractionDigits:2})+' m².':description;
+    return {index,name,description:summary,boundary,area:siteArea,greenArea,greenPercent,builtArea,waterArea,pathArea,
       floorArea,treeCount:trees.length,items:items.concat(trees),warnings,totalCost,costFactor,costLines,
       areaMethod:'Kontur yuzi poligon bo‘yicha hisoblandi. Ustma-ust qoplamalar bir marta, qolgan ochiq maydon yashil hudud sifatida olindi.',
       costBasis:'Hajm × shartli koeffitsiyent × bazaviy narx. Daraxt uchun koeffitsiyent m²/dona. Bozor narxlarini aniqlashtirish kerak.'};

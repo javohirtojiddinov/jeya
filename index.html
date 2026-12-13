@@ -8,12 +8,14 @@
 <title>JEYA Project · Bosh reja</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="cad.css">
 </head>
 <body>
 <header>
   <div class="brand"><img src="mark.svg" alt="" width="35" height="35"><strong>JEYA</strong><span>Project</span></div>
   <nav id="nav">
     <button data-do="home" class="current"><i data-icon="Box"></i>Bosh reja</button>
+    <button data-do="cad"><i data-icon="DraftingCompass"></i>CAD / BIM</button>
     <button data-do="compare"><i data-icon="Columns3"></i>Variantlar</button>
     <button data-do="review"><i data-icon="ListChecks"></i>Nazorat</button>
   </nav>
@@ -55,6 +57,7 @@
   <div id="variants"></div>
   <div id="tip"></div>
   <div class="mobile-tabs glass">
+    <button data-do="cad" title="CAD / BIM"><i data-icon="DraftingCompass"></i> CAD / BIM</button>
     <button data-do="edit" title="Parametrlar"><i data-icon="SlidersHorizontal"></i> Tahrir</button>
     <button data-do="compare" title="Variantlar"><i data-icon="Columns3"></i> Solishtirish</button>
     <button data-do="panel" title="Loyiha"><i data-icon="PanelRightOpen"></i> Loyiha</button>
@@ -72,12 +75,17 @@
 <script src="src/icons.js"></script>
 <script src="src/engine.js"></script>
 <script src="src/imports.js"></script>
+<script src="src/rules.js"></script>
 <script src="src/supervisor.js"></script>
 <script src="src/exports.js"></script>
 <script src="src/model.js"></script>
 <script src="src/scene.js"></script>
 <script src="src/store.js"></script>
 <script src="src/trace.js"></script>
+<script src="src/drafting.js"></script>
+<script src="src/revision.js"></script>
+<script src="src/sheets.js"></script>
+<script src="src/cad.js"></script>
 <script src="src/app.js"></script>
 </body>
 </html>
