@@ -101,7 +101,7 @@
             const bw=(col-start)*dx, bh=rows*dy;
             if(best && bw*bh<=best.w*best.h) continue;
             const ox=l+start*dx, oy=top+(row+1-rows)*dy;
-            best={w:bw,h:bh,world:([a,b])=>[(a+ox)*cs-(b+oy)*sn,(a+ox)*sn+(b+oy)*cs]};
+            best={w:bw,h:bh,angle:t*180/Math.PI,world:([a,b])=>[(a+ox)*cs-(b+oy)*sn,(a+ox)*sn+(b+oy)*cs]};
           }
           stack.push(col);
         }
@@ -175,6 +175,123 @@
   const order=['bed','path','road','sport','plaza','water','building','tree'];
   const labels={bed:'Gulzor',path:'Piyoda yo‘lagi',road:'Avtomobil yo‘li',sport:'Sport maydoni',
     plaza:'Maydoncha',water:'Suv havzasi',building:'Bino',tree:'Daraxt'};
+
+  // CAD edit records are absolute, in the same metric frame as the parcel.
+  // Preserve the entered angle (including whole turns) on each round trip.
+  const parameterKeys=['id','name','x','y','width','depth','angle','floors','levelHeight'];
+  function parameters(item){
+    if(item?.kind!=='building' || item.points?.length!==4)
+      throw new RangeError('Tahrirlash uchun to‘rtburchak bino tanlang.');
+    return Object.fromEntries(parameterKeys.map(key=>[key,item[key]]));
+  }
+  function basis(angle){
+    const t=angle*Math.PI/180;
+    const snap=v=>Math.abs(v)<1e-15?0:v;
+    return [snap(Math.cos(t)),snap(Math.sin(t))];
+  }
+  function makeBuilding(spec){
+    const {id,name,x,y,width,depth,angle,floors,levelHeight}=spec;
+    if(typeof name!=='string' || !name.trim() || name.length>70 || /[\x00-\x1f\x7f]/.test(name))
+      throw new RangeError('Bino nomi 1–70 ta belgidan iborat bo‘lsin.');
+    if(!Number.isFinite(x) || !Number.isFinite(y))
+      throw new RangeError('Bino markazining X va Y koordinatalarini kiriting.');
+    if(![width,depth].every(n=>Number.isFinite(n)&&n>=.1&&n<=10000))
+      throw new RangeError('Bino eni va bo‘yi 0,1–10 000 m oralig‘ida bo‘lsin.');
+    if(!Number.isFinite(angle) || angle< -360 || angle>360)
+      throw new RangeError('Burilish burchagi −360° dan 360° gacha bo‘lsin.');
+    if(!Number.isInteger(floors) || floors<1 || floors>100)
+      throw new RangeError('Qavatlar soni 1 dan 100 gacha butun son bo‘lsin.');
+    if(!Number.isFinite(levelHeight) || levelHeight<2 || levelHeight>12)
+      throw new RangeError('Qavat balandligi 2–12 m oralig‘ida bo‘lsin.');
+    const [c,s]=basis(angle);
+    const points=rect(-width/2,-depth/2,width,depth).map(([u,v])=>[x+c*u-s*v,y+s*u+c*v]);
+    return {id,kind:'building',name:name.trim(),x,y,width,depth,angle,floors,levelHeight,
+      height:floors*levelHeight,points,edited:true};
+  }
+
+  // Intersect a segment with a rectangle centred on the local origin by
+  // clipping its parameter interval on both axes (Liang–Barsky).
+  function clips(a,b,w,h){
+    let lo=0, hi=1;
+    for(let k=0;k<2;k++){
+      const d=b[k]-a[k], r=k?h:w;
+      if(!d){if(Math.abs(a[k])>r) return false; continue;}
+      const s=(-r-a[k])/d, t=(r-a[k])/d;
+      lo=Math.max(lo,Math.min(s,t));
+      hi=Math.min(hi,Math.max(s,t));
+      if(lo>hi) return false;
+    }
+    return true;
+  }
+  function checkBuilding(building,boundary,items,warnings){
+    const {id,x,y,width,depth,angle}=building;
+    const [c,s]=basis(angle), w=width/2, h=depth/2, epsilon=1e-8;
+    const local=([a,b])=>[(a-x)*c+(b-y)*s,(b-y)*c-(a-x)*s];
+    // Classify all polygon edges in the building's own axes. An edge in
+    // the open footprint detects even a thin concave notch. When no edge
+    // enters the footprint, its centre determines the entire interior.
+    function contact(poly){
+      let a=local(poly.at(-1)), touch=false;
+      for(const p of poly){
+        const b=local(p);
+        if(clips(a,b,w-epsilon,h-epsilon)) return 2;
+        if(!touch && clips(a,b,w+epsilon,h+epsilon)) touch=true;
+        a=b;
+      }
+      return touch?1:0;
+    }
+    if(!inside([x,y],boundary) || contact(boundary)===2)
+      throw new RangeError('Bino uchastka chegarasidan chiqmoqda. Joylashuv yoki o‘lchamni o‘zgartiring.');
+    const touches=new Set();
+    for(const other of items){
+      if(other.id===id) continue;
+      const code=contact(other.points);
+      const overlap=code===2 || inside([x,y],other.points);
+      if(overlap && other.kind==='building')
+        throw new RangeError('Binolar ustma-ust tushmoqda. Bino joylashuvini tekshiring.');
+      if(overlap && other.kind==='water')
+        throw new RangeError('Bino suv havzasiga kirib qolmoqda.');
+      if(overlap && other.kind==='road')
+        throw new RangeError('Bino avtomobil yo‘liga kirib qolmoqda.');
+      if((code || overlap) && other.kind!=='building') touches.add(labels[other.kind].toLowerCase());
+    }
+    if(touches.size) warnings.push(building.name+' — '+[...touches].join(', ')+
+      ' bilan tutashuv yoki kesishuvni tekshiring.');
+  }
+  function applyEdits(items,boundary,warnings,edits){
+    if(!edits?.length) return;
+    const generated=new Set(items.filter(item=>item.kind==='building').map(item=>item.id));
+    const changes=new Map();
+    for(const spec of edits){
+      const id=spec?.id;
+      if(typeof id!=='string' || id.length>80 ||
+          (!generated.has(id) && !/^custom-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(id)))
+        throw new RangeError('Bino identifikatori ushbu variantga mos kelmadi.');
+      if(changes.has(id)) throw new RangeError('Bitta bino ikki marta berilgan.');
+      const keys=spec.deleted===true?['id','deleted']:parameterKeys;
+      if(Object.keys(spec).some(k=>!keys.includes(k)) || !keys.every(k=>Object.hasOwn(spec,k)))
+        throw new RangeError('Bino parametrlari to‘liq va to‘g‘ri berilishi kerak.');
+      changes.set(id,spec.deleted===true?null:makeBuilding(spec));
+    }
+    // Apply the whole batch before checking collisions, so that deleting,
+    // replacing, and swapping buildings are independent of input order.
+    for(let i=items.length-1;i>=0;i--){
+      const id=items[i].id;
+      if(!changes.has(id)) continue;
+      if(changes.get(id)) items[i]=changes.get(id);
+      else items.splice(i,1);
+    }
+    for(const [id,building] of changes) if(building && !generated.has(id)) items.push(building);
+    for(const building of changes.values()) if(building) checkBuilding(building,boundary,items,warnings);
+  }
+  function checkEdits(cad){
+    if(cad===undefined) return;
+    if(!cad || typeof cad!=='object' || Array.isArray(cad) ||
+        Object.keys(cad).some(key=>!['0','1','2'].includes(key) || !Array.isArray(cad[key])))
+      throw new RangeError('Tahrirlar variantlar bo‘yicha ro‘yxat shaklida berilishi kerak.');
+    if(Object.values(cad).some(list=>list.length>60))
+      throw new RangeError('Har bir variantda 60 tagacha bino tahrirlanadi.');
+  }
   const variants={
     park:[['Ko‘l bo‘yida','Sohil sayri, egri yo‘laklar va kichik pavilonlar.'],
       ['Markaziy xiyobon','Favvora atrofidagi to‘rtta bog‘ va to‘g‘ri xiyobonlar.'],
@@ -212,10 +329,15 @@
       const points=pts.map(([x,y])=>xy([clamp(x,0,100),clamp(y,0,100)]));
       items.push({id:(index+1)+'-'+(items.length+1),kind,points,name:label||labels[kind],...extra});
     }
+    let buildingCount=0;
     const block=(x,y,a,b,label,n=floors)=>{
       const s=type==='park'?1:1-Math.max(0,target-35)*.003;
+      const [cx,cy]=xy([x+a/2,y+b/2]), levelHeight=type==='industry'?5:type==='public'?3.9:3.3;
+      // Use a building-only ordinal. Path retries and omissions must never
+      // redirect a saved edit to a different footprint.
       add('building',rect(x+(1-s)*a/2,y+(1-s)*b/2,a*s,b*s),label,
-        {floors:n,height:n*(type==='industry'?5:type==='public'?3.9:3.3)});
+        {id:'b'+(++buildingCount),x:cx,y:cy,width:w*a*s/100,depth:h*b*s/100,
+          angle:frame.angle||0,floors:n,levelHeight,height:n*levelHeight});
     };
     const pad=(x,y,a,b,label)=>add('plaza',rect(x,y,a,b),label);
     const bed=(x,y,a,b)=>add('bed',oval(x,y,a,b,20));
@@ -424,6 +546,7 @@
       }
     }
 
+    applyEdits(items,boundary,warnings,p.cad?.[index]);
     // Seeded grove planting plus evenly spaced allées. Canopy clearance is
     // checked against the actual site and the generated hardscape polygons.
     let seed=38119+index*487;
@@ -488,8 +611,15 @@
       costBasis:'Hajm × shartli koeffitsiyent × bazaviy narx. Daraxt uchun koeffitsiyent m²/dona. Bozor narxlarini aniqlashtirish kerak.'};
   }
   function generate(project){
+    checkEdits(project.cad);
     const boundary=siteOf(project), frame=envelope(boundary);
     return [0,1,2].map(index=>design(project,boundary,frame,index));
   }
-  globalThis.JeyaEngine=Object.freeze({generate,area,inside});
+  function preview(project,index){
+    if(![0,1,2].includes(index)) throw new RangeError('Variantni tanlang.');
+    checkEdits(project.cad);
+    const boundary=siteOf(project);
+    return design(project,boundary,envelope(boundary),index);
+  }
+  globalThis.JeyaEngine=Object.freeze({generate,preview,parameters,area,inside});
 })();
