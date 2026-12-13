@@ -192,6 +192,15 @@
     else if (plan?.totalCost > p.budget) flag('warn', 'Budjetdan oshgan', 'Dastlabki hisob limitdan ' + money(plan.totalCost - p.budget) + ' ko‘p.');
     if (plan && pct(plan) < p.greenTarget) flag('warn', 'Yashil hudud yetarli emas',
       'Maqsad ' + fmt(p.greenTarget) + '%. Variantda ' + fmt(pct(plan)) + '%.');
+    for(const item of plan?.items||[]){
+      if(!item.arch?.engineering)continue;
+      const report=JeyaEngineering.build(item,{paths:false});
+      const conflicts=report.issues.filter(v=>v.otherId);
+      if(conflicts.length)flag('warn','Muhandislik · '+item.name,
+        conflicts.length+' ta kesishuv. '+conflicts[0].message+' Muhandislik → Nazorat bo‘limini tekshiring.');
+      const omitted=report.issues.length-conflicts.length;
+      if(omitted)flag('info','Karkas · '+item.name,omitted+' ta element kontur sababli chizilmadi. O‘qlarni tekshiring.');
+    }
     for (const warn of plan?.warnings || []) flag('warn', 'Model cheklovi', warn);
     for (const file of p.files || []) if (file.warning) flag('warn', file.name, file.warning);
     flag('info', 'Mutaxassis tekshiruvi kerak', 'Topografiya, geologiya, seysmiklik, texnik shartlar va ShNQ/QMQga muvofiqlik tasdiqlanmagan.');

@@ -54,7 +54,7 @@
   // Record edits that leave the number of elements unchanged, e.g. moving a door.
   function changes(a,b){
     if(!a||!b)return [summary(a)+' → '+summary(b)];
-    const notes=[];
+    const notes=a.engineering||b.engineering?JeyaEngineering.changes(a.engineering,b.engineering):[];
     const different=(l,r)=>JSON.stringify(l)!==JSON.stringify(r);
     if(different(a.outline,b.outline))notes.push('Kontur · '+a.outline.length+' → '+b.outline.length+' nuqta');
     const roof=r=>kinds[r.type]+' · '+r.rise+' m';

@@ -111,7 +111,10 @@
   function validate(b){
     check(b&&positive(b.width)&&positive(b.depth)&&count(b.floors,1,100)&&number(b.levelHeight,2,12),
       'Bino o‘lchamlari, qavatlar soni yoki balandligini tekshiring.');
-    fields(b.arch,['outline','roof','foundation','levels'],'Bino arxitekturasi');
+    const hasEngineering=record(b.arch)&&Object.hasOwn(b.arch,'engineering');
+    const keys=['outline','roof','foundation','levels'];
+    if(hasEngineering)keys.push('engineering');
+    fields(b.arch,keys,'Bino arxitekturasi');
     const exterior=envelope(b),{levels}=b.arch;
     check(record(levels),'Qavat ma’lumotlarini tekshiring.');
     for(const [key,level] of Object.entries(levels)){
@@ -137,6 +140,10 @@
             floor+'-qavatda zinapoya o‘rni xona devori bilan kesishmoqda.');
         }
       }
+    }
+    if(hasEngineering){
+      check(globalThis.JeyaEngineering,'Muhandislik moduli yuklanmagan.');
+      JeyaEngineering.validate(b);
     }
     return b.arch;
   }
