@@ -1,23 +1,66 @@
 # JEYA Project
 
-Yer chegarasi va o‘zbekcha topshiriqdan uchta dastlabki bosh reja tayyorlash, ularni ko‘rib chiqish va tanlangan eskizni eksport qilish uchun oflayn dastur.
+JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
-**II bosqich · CAD / BIM muharriri.** Parametrik binolar, qavatlar, o‘lchamli chizmalar va BIM elementlarini bitta modeldan olish mumkin. Natijalar eskiz darajasida. Qurilish uchun ishchi hujjatlar, konstruktiv hisob va mutaxassis tekshiruvi zarur.
+**II bosqich · CAD / BIM va parametrik arxitektura.** Natijalar eskiz darajasida. Qurilish uchun ishchi hujjatlar, konstruktiv hisob va mutaxassis tekshiruvi zarur.
 
-## Ishga tushirish
+[Oflayn dastur va «Chinor» namunasini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Architecture.zip). ZIP arxivini oching va **JEYA-Architecture.html** faylini ishga tushiring. **Chinor** jildida JSON loyihasi, DXF, IFC4, GLB, BIM jadvali va uchta A3 varaq bor. Ularni birga ko‘rish yoki chop etish uchun **13_Chinor_A3.html** faylini oching.
+
+![Chinor hovlisi · Birinchi qavatning tomsiz 3D ko‘rinishi](examples/chinor-ar.png)
+
+## Manba kodidan ishga tushirish
 
 1. Repozitoriy arxivini yuklab, papkaga to‘liq oching.
 2. **index.html** faylini Chrome yoki Edge brauzerida oching. Server, internet va API kaliti talab qilinmaydi.
-3. Namuna loyihasini ko‘ring. Yangi loyiha uchun chapdagi **+** tugmasini bosing.
+3. Birinchi marta **Chinor hovlisi** loyihasining **B** varianti ochiladi. Uni [arxitektura muharririda](#arxitektura-muharriri) ko‘rib chiqing. Yangi loyiha uchun chapdagi **+** tugmasini bosing.
 4. Topshiriq yozing va **Matndan parametrlarni olish** tugmasini bosing. Masalan, «Toshkentda 30 × 40 m, 2 qavatli uy. Budjet 1,5 mlrd so‘m». O‘lchamlarni tekshiring, kerak bo‘lsa GIS chegarasini yuklang.
 5. **3 ta variant yaratish** orqali natijalarni oling. **Variantlar** bo‘limida maydonlar va xarajatni solishtiring. **Nazorat** orqali cheklovlarni o‘qing.
 6. Tanlangan eskizni tasdiqlang. Keyingi bosqichda muhandislik qidiruvlari, ruxsatlar va kelishuvlar ro‘yxati ochiladi. Tahrir, eski nusxani tiklash yoki boshqa variantni tanlash tasdiqni bekor qiladi.
 
 Loyiha nomi orqali saqlangan loyihalar, soat belgisi orqali oxirgi 40 ta holat ochiladi. 3D oynada tortish kamerani aylantiradi. Shift bilan tortish ko‘rinishni suradi. Chizg‘ich yer tekisligidagi masofani ko‘rsatadi.
 
+## Arxitektura muharriri
+
+**Chinor hovlisi** — 30 × 40 m shartli uchastkadagi ikki qavatli uy. Oldin boshqa loyihada ishlagan bo‘lsangiz, yuqoridagi loyiha nomini bosing va **Uy namunasi** tugmasini tanlang. Namuna alohida loyiha sifatida ochiladi. Uni [chinor-ar.json](examples/chinor-ar.json) faylidan ham yuklash mumkin.
+
+1. Bosh rejada binoni tanlang va **Arxitektura** tugmasini bosing. Telefonda bu tugma **AR** deb ko‘rsatiladi. Bino tanlanmasa, dastur variantdagi birinchi binoni ochadi. Bo‘sh rejada avval **CAD / BIM** orqali bino qo‘shing.
+2. **Reja** rejimida 1-qavatdagi mehmonxonani tanlang. Xona nomini o‘zgartiring va **Qo‘llash** tugmasini bosing. 2-qavatga o‘ting. Bu joyda yotoqxona qoladi, chunki har qavatning ichki rejasi alohida saqlanadi.
+3. **Qavat** faqat tanlangan qavatni ko‘rsatadi. **Kesma** tom va yuqoridagi qavatlarni yashiradi. Zinapoyaning yuqori plitadagi o‘rnini tekshiring. **3D** rejimida butun binoni tashqaridan ko‘ring.
+4. Bosh rejadan kirgan bo‘lsangiz, **Saqlash** tugmasini bosing. **CAD / BIM → Bino → Arxitektura** orqali kirgan bo‘lsangiz, avval **CAD ga o‘tkazish**, keyin CAD oynasida **Saqlash** tugmasini bosing.
+5. **Eksport → AR · A3** orqali bino va qavatni tanlang. Har qavat uchun alohida **SVG** oling yoki **PDF** orqali chop eting.
+
+Yangi shaklga xonalar sig‘masa, avval JSON nusxa oling. **Kontur → Qavatlarni bo‘shatish** barcha qavatlarning ichki rejasini olib tashlaydi. Xatoni **Ctrl+Z** orqali qaytaring. Joriy reja yoki 3D ko‘rinishni saqlash uchun kamera belgisini bosing.
+
+### Bino va qavat parametrlarini o‘zgartirish
+
+Xona, eshik yoki deraza yaratish uchun kerakli asbobni tanlang. Mavjud element ochilsa, ro‘yxat yonidagi **+** belgisini bosing. Qiymatlarni kiritib, **Qo‘shish** tugmasini tanlang. Mavjud element tahririni **Qo‘llash** orqali qabul qiling. Oxirgi amalni **Ctrl+Z** bilan bekor qilish mumkin.
+
+| Element | Qanday tahrirlanadi | Nimalarga e’tibor berish kerak |
+| --- | --- | --- |
+| Kontur | Tayyor shaklni tanlang yoki **Yangi kontur chizish** orqali 3–32 ta nuqta belgilab, **Konturni yopish** tugmasini bosing. | Qirralar o‘zaro kesishmasin. Kontur barcha qavatlarga tegishli. Yangi shakl ichiga mavjud xonalar va zina sig‘ishi kerak. |
+| Xona | Qavatni tanlang. Xona nomi, yuqori chap burchagining X va Y koordinatalari, eni va bo‘yini kiriting. | Xonalar to‘g‘ri to‘rtburchak shaklida. Ular bir-biriga tegishi mumkin, lekin ustma-ust tushmasligi kerak. |
+| Eshik va deraza | Tashqi yoki xona devorini tanlang. Masofani devor boshidan soat yo‘nalishida o‘lchang. En, balandlik va deraza tokchasi sathini kiriting. | Eshik poldan boshlanadi. Tutash devorlarda o‘rin qo‘shni devorga ham o‘tadi. Bir devordagi o‘rinlar bir-birini qoplamasin. |
+| Zina | Pastki qavatda X, Y, en, bo‘y va pog‘onalar sonini kiriting. | Zina rejaning yuqori tomoniga ko‘tariladi. Yuqori plitada avtomatik ravishda o‘rin ochiladi. Ikkala qavatda ham zina xona devorini kesib o‘tmasligi kerak. |
+| Tom | Yassi, bir nishabli yoki ikki nishabli tomni tanlab balandligini belgilang. | Yassi tomda bu qiymat qalinlikni, nishabli tomda eng baland nuqtaning yuqori qavat ustidan ko‘tarilishini bildiradi. |
+| Poydevor | Plita, lentasimon yoki poydevorsiz variantni tanlang. Chuqurlikni, lenta uchun enini ham belgilang. | Lenta konturdan ichkariga qarab quriladi. Tor joylarda uning eni sig‘masligi mumkin. |
+
+**Kontur** bo‘limida to‘rtburchak, L, U, T va burchagi kesilgan shakllar bor. Aniq chizma uchun **Kontur nuqtalari** maydoniga har qatorda X va Y qiymatlarini bo‘sh joy bilan ajratib kiriting. Birinchi nuqtani oxirida takrorlamang. Dastur chizilgan shaklni CAD oynasida berilgan en va bo‘yga moslaydi.
+
+Xona va zina koordinatalari metrda, burilishdan oldingi binoni o‘rab turgan to‘rtburchakning yuqori chap burchagidan o‘lchanadi. X o‘ngga, Y pastga ortadi. Bino o‘lchami o‘zgarsa, tashqi kontur unga moslashadi. Ichki elementlar metrdagi qiymatlarini saqlaydi.
+
+**Xona → Pastki qavatdan nusxa** tanlangan qavatning xonalari va eshik-derazalarini pastki qavatdagi ma’lumotlar bilan almashtiradi. Zina alohida tahrirlanadi. Xonani o‘chirsangiz, uning devorlariga biriktirilgan eshik va derazalar ham o‘chadi.
+
+### Namuna hisobini tekshirish
+
+L shaklidagi uyning umumiy o‘lchami 14 × 10 m. Burchagidan 3,5 × 3 m qism chiqarilgan. Qurilish izi 140 − 10,5 = **129,5 m²**, ikkala qavatning tashqi kontur bo‘yicha jami maydoni **259 m²**. Ikki qavatning har biri 3,3 m, tom 1,8 m. Umumiy balandlik **8,4 m**.
+
+**A3 hisobot** har bir xonaning sof maydonini alohida ko‘rsatadi. Masalan, mehmonxonaning tashqi o‘lchami 5,8 × 4,8 m. To‘rt tomondagi 0,1 m devorlarni ayirganda 5,6 × 4,6 = **25,76 m²** qoladi. Pastdan chiqadigan zina o‘rni xona ichida bo‘lsa, u ham shu xona maydonidan ayriladi.
+
 ## CAD / BIM bilan tanishish
 
-1. **Fayl yuklash** orqali [Chinor hovlisi](examples/chinor.json) faylini yakka holda oching va **3 ta variant yaratish** tugmasini bosing. Shartli 30 × 40 m uchastka uchun B varianti ochiladi.
+Quyidagi mashq uchun ichki rejasiz, to‘g‘ri to‘rtburchak shaklidagi avvalgi namuna ishlatiladi.
+
+1. **Fayl yuklash** orqali [chinor.json](examples/chinor.json) faylini yakka holda oching va **3 ta variant yaratish** tugmasini bosing. Shartli 30 × 40 m uchastka uchun B varianti ochiladi.
 2. **CAD / BIM → Bino** orqali 14 × 10 m binoni tanlang. Bino markazini siljiting, burchakdan tortib o‘lchamni o‘zgartiring yoki doira orqali burang. X sharqqa, Y janubga ortadi. Nol nuqta hududni qamrovchi to‘rtburchakning yuqori chap burchagida. Musbat burchak soat yo‘nalishida olinadi.
 3. Qavatlar sonini 2 dan 3 ga o‘zgartirib **Qo‘llash** tugmasini bosing. Umumiy maydon 280 dan 420 m² ga, balandlik 6,6 dan 9,9 m ga o‘tadi. A va C variantlarining binolari o‘zgarmaydi.
 4. **BIM elementlari** bo‘limida qavatni tanlang. Ajratib chizilgan devor yoki plitani bosing. Uning belgisi, o‘lchami, hajmi va IFC GlobalId qiymati jadval bilan bog‘langan. Tasvirdagi qismlar orasidagi bo‘shliq faqat ko‘rish uchun.
@@ -32,7 +75,9 @@ Loyiha nomi orqali saqlangan loyihalar, soat belgisi orqali oxirgi 40 ta holat o
 | Tanlangan binoni qadamga surish | Yo‘nalish tugmalari, Shift bilan 10 baravar |
 | Bekor qilish, qaytarish, saqlash | Ctrl+Z, Ctrl+Y, Ctrl+S |
 
-Har bir variantda 60 tagacha bino tahriri va muharrirda 60 qadamlik bekor qilish tarixi saqlanadi. Reja konturi to‘g‘ri to‘rtburchak shaklidagi binolarga mo‘ljallangan. Binoning eni va bo‘yi 0,1–10 000 m, qavatlar soni 1–100, bir qavat balandligi 2–12 m. Bular muharrir chegaralari. Qavatlar va tashqi devorlar bir xil takrorlanadi.
+Har bir variantda 60 tagacha bino tahriri va muharrirda 60 qadamlik bekor qilish tarixi saqlanadi. Binoning eni va bo‘yi 0,1–10 000 m, qavatlar soni 1–100, bir qavat balandligi 2–12 m. Qavatlarning balandligi va tashqi konturi bir xil. Arxitektura muharririda devorlar kontur ichiga sig‘ishi kerak.
+
+Har bir qavatga 100 tagacha xona, jami 200 tagacha eshik va deraza, yuqoriga chiqish uchun bitta 2–100 pog‘onali zina qo‘shish mumkin. Ketma-ket ikki qavatdagi zinalar bir-birining chiqish o‘rnini to‘smasligi kerak. Bular muharrir chegaralari. Zinapoyaning qulayligi, bosh ustidagi bo‘shliq va evakuatsiya yo‘llarini mutaxassis tekshirishi zarur.
 
 Bino chegaradan chiqsa, boshqa bino, suv yoki avtomobil yo‘li bilan kesishsa, o‘zgarish qabul qilinmaydi. Yo‘lak va maydoncha bilan tutashuvni alohida ko‘rib chiqing. Bino ko‘chirilganda yo‘llar va maydonchalar o‘z joyida qoladi. Binolar olib tashlangan uy, turar joy, jamoat, sanoat yoki shaharcha varianti qoralama bo‘lib qoladi.
 
@@ -51,15 +96,17 @@ Bir fayl 32 MB gacha. Matnli geometriya chegarasi 6 MB. Loyiha o‘lchamlari 5�
 
 | Eksport | Tarkibi |
 | --- | --- |
-| GP va AR · A3 SVG | Bosh reja hamda tanlangan binoning tipik qavat rejasi, fasadi, kesimi va balandlik belgilari. AR uchun bino tomonlari 0,4 m dan katta bo‘lishi kerak. |
-| DXF | Mahalliy metrlarda qatlamlar, bino belgilari, XDATA va DIMENSION o‘lchamlari. Qayta import faqat hudud chegarasini oladi. |
-| IFC4 | Yer, bino, qavat, shartli tashqi devorlar va plitalar. Har qavatda to‘rtta IfcWall va bitta IfcSlab. Qobiq sig‘masa, IfcBuildingElementProxy ishlatiladi. |
+| GP va AR · A3 SVG | Bosh reja hamda tanlangan bino va qavat rejasi, fasadi, kesimi va balandlik belgilari. AR uchun bino tomonlari 0,4 m dan katta bo‘lishi kerak. |
+| DXF | Mahalliy metrlarda qatlamlar, bino belgilari, XDATA va DIMENSION o‘lchamlari. Birinchi qavat uchun `AR_01_*` qatlamlari ochiq. Yuqori qavatlarni (`AR_02_*` va hokazo), `AR_ROOF` va `AR_FOUNDATION` qatlamlarini alohida yoqing. Qayta import faqat hudud chegarasini oladi. |
+| IFC4 | Yer, bino, qavatlar, devorlar va plitalar. Parametrik modelda xonalar (IfcSpace), eshik, deraza, ularning o‘rinlari, zina, tom va tanlangan poydevor saqlanadi. Oddiy binoga qobiq sig‘masa, IfcBuildingElementProxy ishlatiladi. |
 | BIM · CSV | Har elementning qavati, turi, belgisi, IFC GlobalId, o‘lchamlari va hajmi. Soddalashtirilgan obyektning tashqi hajmi material sarfini bildirmaydi. |
-| GLB | Soddalashtirilgan 3D ko‘rinish. Bino tugunlarida IFC identifikatori va parametrlar saqlanadi. |
+| GLB | Bino va arxitektura elementlarining 3D geometriyasi. Bino tugunlarida IFC identifikatori va parametrlar saqlanadi. |
 | Hisobot, CSV, PNG va JPG | A3 HTML hisobot, taxminiy xarajat jadvali va joriy ko‘rinish. PDF uchun **Chop etish / PDF** ni tanlang. Masshtabni saqlash uchun A3 gorizontal, 100%, hoshiyasiz chop eting. |
 | GeoJSON, JEYA JSON | Geografik eksport WGS 84 koordinatalari mavjud bo‘lganda ochiladi. JEYA JSON barcha variantlardagi bino tahrirlarini saqlaydi. |
 
-IFC4 modelida 200 mm tashqi devor va har bir qavat tagida 180 mm plita shartli olingan. Ichki xonalar, eshik-deraza o‘rinlari, tom va poydevor hisoblanmaydi. 3D sahnadagi fasad chiziqlari tasvir uchun. Hajmlar faqat model elementlaridan hisoblangan. DXF, IFC4 va GLB mahalliy koordinatalardan foydalanadi. Geodezik bog‘lash uchun nazorat nuqtalari kerak.
+Modelda tashqi devor 200 mm, har bir xona ichkarisidagi devor 100 mm, qavat tagidagi plita 180 mm deb olingan. Tutash xonalarda har ikki xonaning devori bor. IFC4 dagi xona maydoni tashqi o‘lchamlar bo‘yicha beriladi. BIM jadvalida devor hajmidan eshik va derazalar, plitadan zina o‘rni ayriladi. Tom va zinapoya yaxlit hajm sifatida hisoblanadi. Material sarfi uchun qatlamlar va konstruktiv yechimlar alohida hisoblanishi kerak.
+
+DXF, IFC4 va GLB mahalliy koordinatalardan foydalanadi. Geodezik bog‘lash uchun nazorat nuqtalari kerak.
 
 ## Hisoblash chegaralari
 
@@ -70,7 +117,7 @@ IFC4 modelida 200 mm tashqi devor va har bir qavat tagida 180 mm plita shartli o
 
 ## Saqlash
 
-Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. JSON v2 fayli yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini va cheklovlarni saqlaydi. Eski v1 nusxalar ham o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
+Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. JSON v3 fayli yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini va cheklovlarni saqlaydi. Eski v1 va v2 nusxalar ham o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
 
 ## Ishlab chiquvchilar uchun
 
@@ -96,10 +143,11 @@ Ixtiyoriy brauzer sinovi uchun Playwright va Chromium kerak.
 npm install --no-save --package-lock=false playwright@1.62.1
 npx playwright install chromium
 node checks/browser.cjs
+node checks/architecture.cjs
 ```
 
 O‘rnatilgan Chrome uchun JEYA_BROWSER o‘zgaruvchisini chrome qiymatiga, bitta faylli nusxani tekshirish uchun JEYA_SINGLE ni 1 ga sozlang.
 
-**83 ta avtomatik sinov** geometriya, import va eksport, CAD tahrirlari, tasdiq, tarix, IFC identifikatorlari, element hajmlari va cheklovlarni qamrab oladi. DXF uchun ezdxf tekshiruvi alohida bajariladi. II bosqichning brauzer sinovi, haqiqiy obyekt, AutoCAD, Revit va mustaqil IFC tekshiruvchisida qabul sinovlari ochiq qolmoqda.
+Avtomatik sinovlar geometriya, import va eksport, CAD tahrirlari, parametrik arxitektura, tasdiq, tarix, IFC identifikatorlari, element hajmlari va cheklovlarni qamrab oladi. DXF uchun ezdxf tekshiruvi alohida bajariladi. Haqiqiy obyekt, AutoCAD, Revit va mustaqil IFC tekshiruvchisida qabul sinovlari ochiq qolmoqda.
 
 [Keyingi bosqichlar](ROADMAP.md) · [Lucide belgilarining litsenziyasi](LUCIDE-LICENSE.txt)

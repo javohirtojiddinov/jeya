@@ -12,11 +12,18 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 ## II. Professional CAD va BIM
 
 - [x] **GP va AR**. Bino tashqi o‘lchami, joylashuvi, burilishi va qavatlarini tahrirlash. A3 bosh reja, qavat rejasi, fasad va kesim.
-- [x] **Versiyalar**. Har variantning bino tahrirlari, saqlanadigan model va bino identifikatorlari, farqlar, JSON v2 va tasdiqning yangilanishi.
+- [x] **Versiyalar**. Har variantning bino tahrirlari, saqlanadigan model va bino identifikatorlari, farqlar, JSON v3, v1 va v2 nusxalarini o‘qish va tasdiqning yangilanishi.
 - [x] **CAD almashinuvi**. O‘lchamlar va qatlamli DXF. ezdxf bilan koordinata, birlik, siljish va belgi nazorati.
 - [x] **BIM elementlari**. IFC4 qavatlari, shartli devor va plitalar, elementlar ko‘rinishi, GLB, IFC bilan bog‘langan hajmlar jadvali.
 - [x] **Topshiriq chegaralari**. Manba va band bilan kiritiladigan besh parametr, chetlanishlarni solishtirish va hisobot.
-- [ ] Binoning erkin konturi, ichki devorlar, xonalar, eshik-derazalar, zinapoya, tom va qavatlar bo‘yicha mustaqil tahrirlar.
+- [x] **Bino konturi**. To‘rtburchak, L, U, T va kesik burchakli shakllar, 3–32 nuqtali erkin poligon. Qurilish izi va umumiy maydonni konturdan hisoblash.
+- [x] **Qavat rejasi**. Har qavat uchun alohida xonalar va ichki devorlar, tashqi va ichki devorlarga bog‘langan eshik va derazalar. Pastki qavat rejasidan nusxa olish.
+- [x] **Zinapoya**. Ikki qavat orasida to‘g‘ri zina, pog‘onalar soni, yuqori plitada ochiladigan o‘rin va ikkala qavatdagi xona devorlari bilan kesishuv nazorati.
+- [x] **Tom va poydevor**. Yassi, bir va ikki nishabli tomlar. Plita va lentasimon poydevor, chuqurlik va lenta enini tahrirlash.
+- [x] **Chizmalar va model**. Reja, kesma, alohida qavat va to‘liq 3D ko‘rinish. Tanlangan qavatning A3 varag‘i, xonalar maydoni, qavatlar bo‘yicha DXF qatlamlari, IFC4, BIM jadvali va GLB.
+- [ ] Har qavat uchun alohida balandlik va tashqi kontur. Ko‘pburchak xonalar, egri devorlar va alohida chiziladigan ichki to‘siqlar.
+- [ ] Buriladigan va maydonchali zinapoya. Bosh ustidagi bo‘shliqni, eshik ochilish yo‘nalishini va evakuatsiya yo‘lini tekshirish.
+- [ ] Tom, devor, plita va poydevorning material qatlamlari, tugunlari hamda yuklarini muhandislik modeli bilan bog‘lash.
 - [ ] Tahrirlanadigan yo‘l va yo‘lak o‘qlari, kirish va tutashuv nuqtalarini yangi bino holatiga moslash.
 - [ ] Haqiqiy loyihalar bilan Chrome va Edge sinovlari. DXF va IFC fayllarini mustaqil CAD/BIM dasturida qayta ochish, birliklar, koordinatalar va geometriyani asl model bilan tekshirish. DWG uchun mos konvertor va litsenziya.
 - [ ] Norm modulida manba, band, tahrir, kuchga kirgan sana, qo‘llanish sohasi va hisob algoritmini saqlash. Mutaxassis tasdig‘isiz muvofiqlik xulosasini bermaslik.
