@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#14191b">
+<title>JEYA Project · Bosh reja</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><img src="mark.svg" alt="" width="35" height="35"><strong>JEYA</strong><span>Project</span></div>
+  <nav id="nav">
+    <button data-do="home" class="current"><i data-icon="Box"></i>Bosh reja</button>
+    <button data-do="compare"><i data-icon="Columns3"></i>Variantlar</button>
+    <button data-do="review"><i data-icon="ListChecks"></i>Nazorat</button>
+  </nav>
+  <div class="actions">
+    <button data-do="history" title="Loyiha tarixi"><i data-icon="History"></i></button>
+    <button data-do="theme" title="Rang rejimini almashtirish"><i data-icon="Sun"></i></button>
+    <button class="primary" data-do="export"><i data-icon="Download"></i><span>Eksport</span></button>
+  </div>
+</header>
+<main>
+<section id="studio" aria-label="Loyihalash maydoni">
+  <div id="viewport">
+    <canvas id="scene" tabindex="0" aria-label="Interaktiv bosh reja. Aylantirish uchun sichqonchani suring."></canvas>
+  </div>
+  <div class="project-caption">
+    <div class="row"><button data-do="projects" id="project-title"></button><span id="sample" class="badge">Namuna</span></div>
+    <div id="subtitle"></div>
+  </div>
+  <div id="mode" class="glass segmented"><button data-do="2d">2D</button><button data-do="3d" class="current">3D</button></div>
+  <div id="rail" class="glass">
+    <button data-do="new" title="Yangi loyiha" class="primary"><i data-icon="Plus"></i></button>
+    <button data-do="import" title="Fayl yuklash"><i data-icon="FileUp"></i></button>
+    <em></em>
+    <button data-do="select" title="Tanlash va aylantirish" class="current"><i data-icon="MousePointer2"></i></button>
+    <button data-do="pan" title="Surish"><i data-icon="Hand"></i></button>
+    <button data-do="measure" title="Masofa o‘lchash"><i data-icon="Ruler"></i></button>
+    <em></em>
+    <button data-do="layers" title="Qatlamlar"><i data-icon="Layers"></i></button>
+    <button data-do="help" title="Yordam"><i data-icon="CircleHelp"></i></button>
+  </div>
+  <button id="compass" title="Shimolga burish" data-do="north"><span>N</span><svg viewBox="0 0 40 40" width="36" height="36"><path d="M20 1 27 24 20 20 13 24Z" fill="var(--accent)"/><path d="m20 39 7-15-7-4-7 4Z" fill="currentColor"/></svg></button>
+  <div id="camera" class="glass">
+    <button data-do="zoomin" title="Yaqinlashtirish"><i data-icon="Plus"></i></button>
+    <button data-do="fit" title="Markazga qaytarish"><i data-icon="Scan"></i></button>
+    <button data-do="zoomout" title="Uzoqlashtirish"><i data-icon="Minus"></i></button>
+  </div>
+  <div id="ruler"></div>
+  <div id="pick" class="glass" hidden></div>
+  <div id="variants"></div>
+  <div id="tip"></div>
+  <div class="mobile-tabs glass">
+    <button data-do="edit" title="Parametrlar"><i data-icon="SlidersHorizontal"></i> Tahrir</button>
+    <button data-do="compare" title="Variantlar"><i data-icon="Columns3"></i> Solishtirish</button>
+    <button data-do="panel" title="Loyiha"><i data-icon="PanelRightOpen"></i> Loyiha</button>
+  </div>
+</section>
+<aside id="inspector" class="glass">
+<div id="side-tabs"><button data-do="summary" class="current"><i data-icon="ChartNoAxesColumn"></i>Ko‘rsatkichlar</button><button data-do="chat"><i data-icon="Sparkles"></i>JEYA AI</button><button class="close-side" title="Yopish" data-do="close-side"><i data-icon="X"></i></button></div>
+<div id="details"></div>
+</aside>
+</main>
+<footer><span id="status"></span><span id="hint"></span><button data-do="review" id="progress"></button></footer>
+<dialog id="modal" class="glass"><div id="modal-head"></div><div id="modal-content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>Ilova uchun JavaScript kerak.</noscript>
+<script src="src/icons.js"></script>
+<script src="src/engine.js"></script>
+<script src="src/imports.js"></script>
+<script src="src/supervisor.js"></script>
+<script src="src/exports.js"></script>
+<script src="src/model.js"></script>
+<script src="src/scene.js"></script>
+<script src="src/store.js"></script>
+<script src="src/trace.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

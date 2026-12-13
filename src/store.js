@@ -30,6 +30,7 @@
     if(![0,1,2].includes(index))throw Error('Variantni tanlang.');
     snapshot.p.approved=false;delete snapshot.p.approvedAt;
     if(options.approve){
+      if(options.newProject)throw Error('Yangi loyihada avval konsepsiyani yarating.');
       const prev=current(book);
       if(index!==prev.index||JSON.stringify(p)!==JSON.stringify(prev.p))throw Error('O‘zgarishlarni saqlang va qayta tanlang.');
       const plans=JeyaEngine.generate(p);
@@ -53,7 +54,7 @@
     });
     return new Promise((resolve,reject)=>{
       const req=db.transaction('studio').objectStore('studio').get('book-v1');
-      req.onsuccess=()=>resolve(req.result||createBook());req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>resolve(req.result||createBook());req.onerror=()=>{db=undefined;reject(req.error)};
     });
   }
   async function save(book){
