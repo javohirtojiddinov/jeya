@@ -2,13 +2,30 @@
 
 JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
-**III bosqich · Karkas va muhandislik tarmoqlari.** Temir-beton karkasni joylashtiring, armatura sxemasini ko‘ring va qavatlar bo‘yicha tarmoqlarni chizing. Dastur eskiz hamda elementlar joylashuvini tekshirishga mo‘ljallangan. Ishchi loyiha uchun alohida muhandislik hisoblari va mutaxassis tasdig‘i zarur.
+**IV bosqich · Karkas hisobi.** Model ustun va rigellar uchun chiziqli elastik tahlil, yuk kombinatsiyalari, ekvivalent statik seysmik kuchlar, tebranish davrlari va bo‘ylama armaturaning dastlabki tanlovini bajaradi. **Qurilish uchun yaroqsiz.** Namuna hududga, gruntga yoki O‘zbekiston me’yorlariga moslab tasdiqlanmagan.
 
-[Oflayn dastur va «Chinor» namunasini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Engineering.zip). ZIP arxivini oching. **JEYA-Engineering.html** faylini ishga tushirib, yuqoridagi loyiha nomi orqali **Karkas namunasi** ni tanlang. **Chinor** jildida JSON loyihasi, SVG chizmalar, DXF, IFC4, GLB, ikkita CSV jadval, hisobot va besh varaqli **17_Chinor_A3.pdf** bor.
+[Oflayn dastur va «Chinor» hisobini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Structural.zip) · [Hisob usuli va cheklovlar](HISOB.md) · [Tahrirlanadigan namuna](examples/chinor-structural.json)
+
+## Karkas hisobini sinab ko‘rish
+
+1. Arxivni oching. **JEYA-Structural.html** faylini ishga tushiring. Yuqoridagi loyiha nomi orqali **Karkas namunasi → Hisob** ni tanlang. Mavjud loyiha uchun **Muhandislik → Hisob** ni bosing.
+2. Parametrlarni tekshiring. Maydon yuki G ga plita, pardoz va boshqa doimiy yuklarni kiriting. Karkasning o‘z og‘irligi avtomatik qo‘shiladi. Q vaqtinchalik yukni bildiradi. Har bir sathga bir xil qiymatlar qo‘llanadi.
+3. X va Y bo‘yicha seysmik koeffitsiyentlar, material xossalari va kombinatsiyalarni tahrirlang. **Hisoblash** ni bosing. Parametr o‘zgarsa, natijalar yangidan hisoblanguncha eksport va chizmaga o‘tkazish yopiladi.
+4. **Karkas** da siljishlarni, **Seysmika** da qavatlararo siljishlar va tebranish davrlarini, **Tayanchlar** da reaksiyalarni ko‘ring. **Ichki kuchlar** da GQ kombinatsiyasi uchun 1-qavatdagi R-6 rigelini tanlang. **Armatura** da chizilgan va hisobdan olingan variantni solishtiring.
+5. **A3 hisobot** chop etiladigan HTML faylini, **CSV** esa barcha kombinatsiyalardagi tayanch reaksiyalari va element uchlaridagi kuchlarni saqlaydi. Namunadagi olti varaqli PDF arxivning **Chinor** jildida.
+6. **Qoralamaga** faqat parametrlarni qaytaradi. **Chizmaga qo‘llash** tanlansa, tasdiqdan so‘ng ustun va rigel guruhlarining har biri uchun umumiy mos diametr kiritiladi. Muhandislik muharririda **Saqlash** ni bosing. **Eksport → JEYA · JSON** orqali nusxa oling.
+
+![Chinor · Yuk kombinatsiyalari bo‘yicha mavjud bo‘ylama armaturaning kesimdagi talab nisbati](examples/chinor-structural.png)
+
+Namuna 33 ta tugun, 11 ta mahkamlangan tayanch, 22 ta ustun va 30 ta rigeldan iborat. Dastlabki to‘rtta Ø16 sterjen bilan **25 ta element** berilgan yuklar bo‘yicha kesim tekshiruvidan o‘tmaydi. To‘liq hisobning boshqa mezonlari, jumladan qiya kesim, buralish, ustuvorlik, ankerlash va seysmik detallashtirish alohida tekshiriladi. Hisob varag‘idagi nisbatlarni loyiha xavfsizligining umumiy bahosi sifatida ishlatmang.
+
+## III bosqich · Karkas va muhandislik tarmoqlari
+
+[Avvalgi bosqich arxivida](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Engineering.zip) arxitektura va tarmoq namunalari, DXF, IFC4, GLB hamda beshta A3 varaq bor. Ushbu funksiyalar IV bosqich dasturida ham saqlangan.
 
 ![Chinor · Ikki qavatli karkas va birinchi qavatdagi tarmoqlar](examples/chinor-engineering.png)
 
-## Muhandislik muharriri
+### Muhandislik muharriri
 
 Tanlangan binoda **Muhandislik** tugmasini bosing. Tor ekranda tugma **KR** deb ko‘rsatiladi. **Reja**, **Qavat** va **3D** rejimlarida bino, karkas, armatura va tarmoqlar qatlamlarini alohida yoqish mumkin. Mavjud loyihaga misol qo‘shmasdan ishlash uchun loyiha nomidan **Karkas namunasi** ni oching yoki [chinor-engineering.json](examples/chinor-engineering.json) faylini yuklang.
 
@@ -23,7 +40,7 @@ Tanlangan binoda **Muhandislik** tugmasini bosing. Tor ekranda tugma **KR** deb 
 
 Ikki qavatning har birida 11 ta ustun va 15 ta rigel bor. X4 / Y1 nuqtasi L shaklidagi binoning kesib olingan burchagiga tushgani uchun shu yerda ikkala qavatda ham ustun chizilmaydi. **Nazorat** ro‘yxatida ikkita yozuv chiqadi. Ustun va rigellarning model bo‘yicha jami hajmi **21,271 m³**, armaturaning shartli massasi **1 642,57 kg**. Besh tarmoq birinchi qavatda joylashgan. Ularning markaziy chiziqlari jami **62,31 m**.
 
-Bu qiymatlar sxema geometriyasidan olingan. Dastur kesim yoki sterjen tanlamaydi. To‘liq karkas tahlili, tugun bikrligi, yuklar kombinatsiyasi, seysmik ta’sir, mustahkamlik, egilish, oqova nishabi, gidravlika va elektr quvvati bo‘yicha hisoblar bajarilmaydi. Natijalarni qurilish, material xaridi yoki me’yoriy muvofiqlik xulosasi uchun ishlatmang.
+Miqdorlar sxema geometriyasidan olinadi. **Statika** bitta rigelga tegishli. **Hisob** esa karkasni bino o‘qlari bo‘yicha tahlil qiladi va alohida yuklardan foydalanadi. Oqova nishabi, gidravlika, elektr quvvati va zamin hali hisoblanmaydi.
 
 ## Manba kodidan ishga tushirish
 
@@ -133,11 +150,11 @@ IFC4 va GLB da armatura ma’lumotlari ustun va rigelga bog‘langan. Alohida st
 - Bog‘, yakka uy, turar joy majmuasi, jamoat binosi, sanoat, yo‘l va shaharcha uchun uchtadan parametrik sxema ishlatiladi. Murakkab konturda asosiy obyektlar poligon ichiga sig‘adigan to‘rtburchakka joylanadi. Kirish yo‘li va qoldiq maydonni mutaxassis ko‘rishi zarur.
 - Maydon balansida qoplamalarning kesishgan qismi bir marta hisoblanadi. Binolar, yo‘llar, maydonchalar va suvdan qolgan yer loyihaviy yashil hudud deb olinadi. Bu joydagi mavjud daraxtlarning o‘lchovi emas. Katta hududdagi daraxtlar soni ko‘rgazmali tarzda 340 ta bilan chegaralangan.
 - Dastlabki qiymat hajm, shartli koeffitsiyent va foydalanuvchi belgilagan bazaviy narx ko‘paytmalaridan yig‘iladi. Bazaviy narx 0 bo‘lsa, pul qiymati ko‘rsatilmaydi. **Chinor bog‘i** sun’iy misol bo‘lib, narx va budjet ham namunaviy.
-- JEYA Supervisor buyruq turini kichik mahalliy Naive Bayes modeli bilan ajratadi. Parametrlarni qoidalar bilan tekshiradi va variantlarni maqsad, xarajat hamda yashil ulush bo‘yicha saralaydi. Erkin generativ AI, tasdiqlangan ShNQ/QMQ bazasi, konstruktiv hisoblar va mutaxassis imzosi keyingi bosqichlarga kiradi.
+- JEYA Supervisor buyruq turini kichik mahalliy Naive Bayes modeli bilan ajratadi. Parametrlarni qoidalar bilan tekshiradi va variantlarni maqsad, xarajat hamda yashil ulush bo‘yicha saralaydi. Erkin generativ AI, tasdiqlangan ShNQ/QMQ bazasi, to‘liq me’yoriy tekshiruv va mutaxassis imzosi keyingi bosqichlarga kiradi.
 
 ## Saqlash
 
-Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Muhandislik tahrirlari bor loyihalar JSON v4, qolganlari v3 shaklida eksport qilinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v4 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
+Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Hisob parametrlari bilan loyiha JSON v5, faqat muhandislik modeli bilan v4, qolganlari v3 shaklida eksport qilinadi. Hisob natijalari JSON da saqlanmaydi. Hisob oynasi ochilganda ular yangidan olinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v5 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
 
 ## Ishlab chiquvchilar uchun
 
@@ -149,6 +166,13 @@ node tools/standalone.cjs
 ```
 
 Ikkinchi buyruq barcha resurslarni **JEYA-Project.html** ichiga yig‘adi. Ushbu faylni alohida ko‘chirib ishlatish mumkin.
+
+Karkas hisobini NumPy va SciPy yordamida mustaqil tekshirish mumkin. Nazorat dasturi boshqa usul bilan bikrlik matritsasini yig‘adi va «Chinor» natijalarini solishtiradi.
+
+```sh
+python -m pip install numpy scipy
+python checks/space.py
+```
 
 DXF ni mustaqil tekshirish uchun Python va ezdxf kerak.
 

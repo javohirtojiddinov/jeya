@@ -35,15 +35,24 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 - [x] Suv, oqova suv, isitish, elektr va ventilyatsiya uchun qavatga bog‘langan ortogonal tarmoqlar. Rejada chizish, balandliklarni tahrirlash, gabaritlar va kesishuvlarni ko‘rish.
 - [x] Bitta ikki tayanchli rigel va tekis yuk uchun reaksiya, ko‘ndalang kuch va eguvchi moment diagrammalari.
 - [x] KR · A3, CSV, DXF, IFC4, GLB va JEYA JSON v4 orqali muhandislik modelini saqlash va almashish.
-- [ ] Butun karkas uchun materiallar, tugun bikrligi, tayanchlar, yuk holatlari, kombinatsiyalar va seysmik tahlil. Natijalarni mustaqil etalon bilan tekshirish.
-- [ ] Elementlar bo‘yicha mustahkamlik va egilish tekshiruvi, armatura tanlash, ankerlash, ulash, bukish va sterjenlar spetsifikatsiyasi.
 - [ ] Tarmoqlarni jihozlarga ulash, qavatlararo o‘tishlar va teshiklar, oqova nishabi, gidravlik va elektr hisoblari, IFC tizimlari va ulanish nuqtalari.
 
 - [ ] KR, KJ, KM, OV, VK, NVK, EL, ES, SS, landshaft va yo‘llar bo‘yicha mustaqil hisob modullari. Har bir kirish qiymatining manbasi va o‘lchov birligini belgilash.
 - [ ] Estimate uchun tasdiqlangan resurs narxlari va ish hajmlari, Control uchun geometriya kesishuvlari hamda eskirgan hisoblarni aniqlash.
 - [ ] Smart Review uchun etalon masalalar, o‘zgarishlarga bog‘liq qayta hisoblash, chizmalararo tekshiruv va muhandis imzosi.
 
-## IV. Tashkilot va hamkorlik
+## IV. Karkas hisobi
+
+- [x] Fazoviy chiziqli elastik karkas. Tugunlarda oltita erkinlik darajasi, bikr birikmalar va mahkamlangan tayanchlar.
+- [x] Karkasning o‘z og‘irligi, doimiy va vaqtinchalik maydon yuklari, X va Y seysmik kuchlari, tahrirlanadigan kombinatsiyalar.
+- [x] Ekvivalent statik usul, gorizontal tugun massalari bo‘yicha dastlabki oltitagacha tebranish shakli, davrlar va samarali massa ulushlari.
+- [x] Siljishlar, tayanch reaksiyalari, kuchlar epyuralari, bo‘ylama kuch va ikki o‘qli egilish bo‘yicha to‘rt sterjenli kesimlarni dastlabki tanlash.
+- [x] JEYA JSON v5, A3 va CSV, NumPy va SciPy orqali mustaqil solishtirish.
+- [ ] Haqiqiy loyiha, mustaqil hisob dasturi, Chrome va Edge bilan qabul sinovlari. O‘zbekiston me’yorlari, hudud ma’lumotlari va hisob sxemasini mutaxassis bilan tasdiqlash.
+- [ ] Qavat va element bo‘yicha alohida yuklar, shamol, qor, plita, diafragma, zamin va poydevorning birgalikdagi ishlashi, tugun bikrligi, darz va ikkinchi tartib ta’siri.
+- [ ] Javob spektri, modal birlashtirish, massa yetarliligi va tasodifiy ekssentrisitet. Qiya kesimlar, buralish, egilish, ustuvorlik, tugunlar, ankerlash, armatura spetsifikatsiyasi va seysmik detallashtirish.
+
+## V. Tashkilot va hamkorlik
 
 - [ ] Buyurtmachi, rahbar, mutaxassis va administrator huquqlari. Serverda avtorizatsiya, versiyalar to‘qnashuvini hal etish, audit, himoyalangan arxiv va zaxiradan tiklash sinovi.
 - [ ] Katta GIS hududlari, dasturlararo almashinuv, navbatdagi hisoblar va ixtisoslashgan AI agentlarini orkestratsiya qilish. Maxfiy materiallarni ulashdan oldin ruxsat va ma’lumot chegaralarini aniqlash.
