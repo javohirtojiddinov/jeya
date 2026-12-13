@@ -4,9 +4,9 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 
 ## I. Dastlabki bosh reja
 
-- [ ] **Input va Geo**. Matn, o‘lcham, tasvir, PDF, CAD va GIS fayllari. Har bir format uchun o‘qilgan ma’lumot va cheklovlarni alohida ko‘rsatish.
-- [ ] **Concept va Visual**. 7 obyekt turida 3 ta variantni yagona geometriyadan chizish, 2D va 3D ko‘rinish, maydon balansi va dastlabki qiymatni solishtirish.
-- [ ] **Supervisor va Project Memory**. Mahalliy buyruqlar tahlili, xatolar, aniq versiyaga bog‘langan rozilik, uning o‘zgarishdan keyin bekor bo‘lishi va tarix.
+- [x] **Input va Geo**. Matn, o‘lcham, tasvir, PDF, CAD va GIS fayllari. Har bir format uchun o‘qilgan ma’lumot va cheklovlarni alohida ko‘rsatish.
+- [x] **Concept va Visual**. 7 obyekt turida 3 ta variantni yagona geometriyadan chizish, 2D va 3D ko‘rinish, maydon balansi va dastlabki qiymatni solishtirish.
+- [x] **Supervisor va Project Memory**. Mahalliy buyruqlar tahlili, xatolar, aniq versiyaga bog‘langan rozilik, uning o‘zgarishdan keyin bekor bo‘lishi va tarix.
 - [ ] **Qabul sinovi**. Sintetik sinovlardan so‘ng kamida bittadan haqiqiy park, bino va murakkab chegarali obyekt uchun nazorat o‘lchovi bilan taqqoslash. Aniqlanmagan ma’lumot bo‘yicha ekspert xulosasi so‘rash.
 
 ## II. Professional CAD va BIM

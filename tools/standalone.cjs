@@ -1,0 +1,18 @@
+/* Build a portable copy from the same scripts used by the local workspace. */
+const {readFileSync,writeFileSync}=require('node:fs');
+const path=require('node:path');
+const at=file=>path.resolve(__dirname,'..',file);
+const read=file=>readFileSync(at(file),'utf8');
+const icon='data:image/svg+xml;base64,'+Buffer.from(read('mark.svg')).toString('base64');
+const html=read('index.html')
+  .replaceAll('mark.svg',icon)
+  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>\n'+read('style.css')+'\n</style>')
+  .replace(/<script src="(src\/[a-z]+\.js)"><\/script>/g,(_,file)=>{
+    const code=read(file);
+    if(/<\/script/i.test(code))throw Error('Inline template error: '+file);
+    return '<script>\n'+code+'\n</script>';
+  })
+  .replace('</body>',()=>'<!--\n'+read('LUCIDE-LICENSE.txt').replaceAll('--','—')+'\n-->\n</body>');
+if(/<script src=|<link rel="stylesheet"/.test(html))throw Error('Unexpected external dependency');
+writeFileSync(at('JEYA-Project.html'),html);
+console.log('JEYA-Project.html',Buffer.byteLength(html),'bytes');

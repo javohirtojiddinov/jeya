@@ -92,4 +92,3 @@ const fs=require('node:fs');
     console.log(await text('body').then(s=>s.slice(-1100)),errors);await save('failure');throw e;
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
-

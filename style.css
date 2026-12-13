@@ -317,4 +317,3 @@ dialog.glass.trace{overflow:auto;padding:22px 24px}
 .trace .modal-bottom{bottom:-22px;margin:16px -24px -22px}
 @media(max-width:760px){.tracer{grid-template-columns:minmax(0,1fr);gap:12px}.tracer section{gap:6px}.trace-canvas canvas{max-height:35dvh}.tracer label{margin-bottom:4px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-

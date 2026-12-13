@@ -507,4 +507,3 @@ new ResizeObserver(()=>{invalidate();if(plans)previews()}).observe(scene);
   if(ready)save();else $('#status').textContent='Saqlanmadi · JSON nusxa oling';
 })().catch(problem);
 })();
-
