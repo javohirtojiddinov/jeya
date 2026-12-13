@@ -74,7 +74,7 @@
       <div class="en-modes">${btn('plan','Reja','Grid2X2')}${btn('floor','Qavat','Layers2')}${btn('all','3D','Box')}</div>
       <div class="en-ops">${btn('sheet','KR · A3','FileImage','secondary')}${btn('csv','CSV','FileSpreadsheet','secondary')}${btn('save',nested?'CAD ga o‘tkazish':'Saqlash','Check','primary')}</div>
     </div>
-    <div class="en-body"><div class="en-tabs">${Object.entries(tabs).map(([k,[label,i]])=>btn(k,label,i)).join('')}</div>
+    <div class="en-body"><div class="en-tabs">${btn('study','Hisob','DraftingCompass','en-study')}${Object.entries(tabs).map(([k,[label,i]])=>btn(k,label,i)).join('')}</div>
       <div class="en-stage"><canvas tabindex="0" aria-label="Karkas va tarmoqlar chizmasi"></canvas>
         <div class="en-top"><select id="eng-floor" aria-label="Qavat">${floors}</select>
           <div class="en-layers">${[['frame','Karkas'],['bars','Armatura'],['services','Tarmoqlar'],['arch','Bino']].map(([k,v])=>btn('layer-'+k,v)).join('')}</div>
@@ -193,7 +193,7 @@
         (!conflicts.length?hint('Tekshirilgan elementlarda kesishuv topilmadi.'):'')+
         title('Chizilmagan elementlar · '+other.length)+rows(other)+
         hint('Tekshiruv karkas, tarmoq gabaritlari, eshik va deraza o‘rinlari hamda zinaga tegishli. Devor va plitadagi texnologik teshiklar, xizmat oralig‘i va montaj shartlari alohida loyihalanadi.')+
-        hint('Loyiha eskiz bosqichida. Grunt, seysmik ta’sir, yuk ko‘tarish qobiliyati, elektr va gidravlik hisoblar tekshirilmagan.');
+        hint('Loyiha eskiz bosqichida. Hisob bo‘limida karkasni alohida tahlil qiling. Grunt, me’yoriy muvofiqlik va tarmoq quvvati tekshirilmaydi.');
     }
     function updateGraph(){
       const m=activeBeam(),x=m.length*(position/100);
@@ -313,6 +313,15 @@
         const name=k.slice(6);layers[name]=!layers[name];refresh();return;
       }
       switch(k){
+        case 'study':
+          if(!flush())return;
+          if(!spec().frame)throw Error('Avval Karkas bo‘limida ustun va rigellarni yarating.');
+          JeyaStudy.open(b(),project.name,(params,bars)=>{
+            state.setAnalysis(params,bars);sync(true);
+            if(bars)switchTab('steel');
+            tell('Qoralama yangilandi. Loyihaga yozish uchun '+(nested?'CAD ga o‘tkazing va saqlang.':'Saqlash tugmasini bosing.'));
+          });
+          return;
         case 'exit':
           if(dirty())confirmChange('Muharrirdan chiqish','Saqlanmagan tahrirlar yo‘qoladi.',()=>d.close());
           else d.close();
@@ -337,7 +346,7 @@
           state.setFrame({...spec().frame||base,xs:base.xs,ys:base.ys});
           sync(true);return;
         }
-        case 'clear':return confirmChange('Karkasni olib tashlash','Ustun, rigel va armatura barcha qavatlardan olib tashlanadi. Tarmoqlar saqlanadi.',()=>{
+        case 'clear':return confirmChange('Karkasni olib tashlash','Ustun, rigel, armatura va hisob sozlamalari barcha qavatlardan olib tashlanadi. Tarmoqlar saqlanadi.',()=>{
           state.setFrame(null);selected=null;sync(true);
         });
         case 'delete':return confirmChange('Tarmoqni o‘chirish',route().name+' yo‘nalishi olib tashlanadi.',()=>{

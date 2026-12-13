@@ -443,8 +443,9 @@ function download(k){
   const project={...p,warnings:audit.issues.map(i=>i.detail)};
   if(p.site?.crs==='LOCAL')project.warnings.push('Masshtab rasmdan olindi. Chegarani geodezik o‘lchov bilan tekshiring.');
   if(p.exampleRate)project.warnings.push('Namunaviy bazaviy narx ishlatilgan.');
-  const engineering=Object.values(p.cad||{}).some(list=>list.some(b=>b.arch?.engineering));
-  const data=k==='json'?JSON.stringify({jeyaVersion:engineering?4:3,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
+  const specs=Object.values(p.cad||{}).flat().map(b=>b.arch?.engineering);
+  const version=specs.some(e=>e?.analysis)?5:specs.some(Boolean)?4:3;
+  const data=k==='json'?JSON.stringify({jeyaVersion:version,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
     (['ifc','glb'].includes(k)?JeyaModel:JeyaExport)[k](project,plan);
   deliver(new Blob([data],{type}),k==='report'?'html':k==='quantities'?'BIM.csv':k);
 }
@@ -452,7 +453,7 @@ async function loadSnapshot(file){
   if(file.size>32000000)throw Error('JSON fayli 32 MB dan katta.');
   let raw;
   try{raw=JSON.parse(await file.text())}catch{return false}
-  if(![1,2,3,4].includes(raw?.jeyaVersion))return false;
+  if(![1,2,3,4,5].includes(raw?.jeyaVersion))return false;
   const x=raw.project,d=JeyaStore.empty();
   if(!x||typeof x!=='object')throw Error('Loyiha ma’lumoti topilmadi.');
   if(typeof x.modelId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x.modelId))d.modelId=x.modelId;
@@ -519,6 +520,7 @@ const handlers={
     '<h3>5 · CAD / BIM</h3>'+note('Binoni tanlang. Burchaklardan tortib o‘lchamni, doira orqali burilishni o‘zgartiring. Aniq qiymatlarni panelda kiriting. Cheklovlar barcha variantlarga qo‘llanadi. AR · A3 tugmasi chizmani ochadi. Saqlash yangi versiya yaratadi.')+
     '<h3>6 · Arxitektura</h3>'+note('Binoni tanlang va Arxitekturani oching. Qavatlar turlicha tahrirlanadi. Kontur binoning barcha qavatlariga tegishli. Uy namunasini loyiha nomi ustiga bosib ochish mumkin.')+
     '<h3>7 · Muhandislik</h3>'+note('Bino tanlang. Karkas o‘qlarini metrda, kesim va armaturani millimetrda kiriting. Tarmoqlarni rejada chizing. Nazorat bo‘limi kesishuvlarni ko‘rsatadi. Statika bo‘limida faqat tanlangan rigelning soddalashtirilgan hisobi bor.')+
+    '<h3>8 · Karkas hisobi</h3>'+note('Muhandislik → Hisob orqali bino karkasini tekshiring. Yuklar, seysmik koeffitsiyentlar va hisobiy mustahkamliklar namunaviy. O‘zgartirgach, Hisoblash tugmasini bosing. Qoralamaga o‘tkazing va muhandislik oynasida saqlang. Natijalarni mutaxassis tekshirishi kerak.')+
     btn('new','Yangi loyiha','Plus','primary'))
 };
 function theme(light){
