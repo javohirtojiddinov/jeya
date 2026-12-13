@@ -3,6 +3,8 @@
 (() => {
   'use strict';
   const notice = 'Dastlabki konsepsiya. Balandliklar shartli. Qurilish uchun yaroqsiz.';
+  // Illustrative envelope dimensions only, not structural specifications.
+  const wall = .20, slab = .18;
   const bad = () => { throw new Error('Model geometriyasini tekshiring.'); };
   const check = n => Number.isFinite(n) && Math.abs(n) <= 1e7 ? n : bad();
   const positive = n => check(n) > 0 ? n : bad();
@@ -20,9 +22,21 @@
     if (Math.abs(twiceArea) < 1e-10) bad();
     return twiceArea > 0 ? p : p.reverse();
   }
+  function rectangle(points) {
+    if (points.length !== 4) return null;
+    const [[x,y],[a,b],[c,d],[e,f]] = points;
+    const width=Math.hypot(a-x,b-y), depth=Math.hypot(e-x,f-y);
+    const ux=(a-x)/width, uy=(b-y)/width;
+    // Verify all four corners against a true rectangle before using profiles.
+    if (Math.hypot(e-x+uy*depth,f-y-ux*depth)>1e-7 ||
+        Math.hypot(c-a+uy*depth,d-b-ux*depth)>1e-7) return null;
+    return {width,depth,ux,uy};
+  }
   function prepare(project, plan) {
     const {width:w, depth:d} = project;
     const boundary = ring(plan.boundary ?? project.boundary ?? [[0,0],[w,0],[w,d],[0,d]]);
+    const used = new Set();
+    let next = 0;
     const items = plan.items.map(item => {
       if (item.kind === 'tree') {
         const [[x,y]] = item.points;
@@ -33,20 +47,35 @@
       if (item.kind !== 'building') return {...item,points};
       const floors = item.floors ?? project.floors ?? 1;
       if (!Number.isInteger(floors) || floors < 1 || floors > 100) bad();
-      return {...item,points,floors,height:positive(item.height ?? floors*3.2)};
+      const levelHeight=positive(item.levelHeight ?? (item.height == null ? 3.2 : item.height/floors));
+      const height=positive(item.height ?? floors*levelHeight);
+      if (Math.abs(height-floors*levelHeight)>1e-6) bad();
+      const id = String(item.id ?? 'legacy-'+(++next));
+      if (used.has(id)) throw new Error('Bino identifikatori takrorlangan.');
+      used.add(id);
+      const rect=rectangle(points);
+      const proxy = !rect ? 'Kontur to‘g‘ri to‘rtburchak emas' :
+        Math.min(rect.width,rect.depth)<=2*wall+1e-6 || levelHeight<=slab+1e-6 ?
+        'O‘lchamlar shartli qobiq uchun kichik' : null;
+      const footprintArea=points.reduce((s,a,i)=>s+cross(points[0],a,points[(i+1)%points.length]),0)/2;
+      return {...item,id,points,floors,levelHeight,height,rect,proxy,footprintArea};
     });
-    return {boundary,items};
+    const modelId=String(project.modelId || project.id || project.name || 'JEYA');
+    const variant=plan.index ?? 0;
+    return {boundary,items,modelId,variant,idFor:(...key)=>guid([modelId,variant,...key])};
   }
 
-  // IFC GlobalId encodes 128 bits using the buildingSMART alphabet.
-  function guid() {
-    const b = crypto.getRandomValues(new Uint8Array(16));
-    b[6] = (b[6]&15)|64;
-    b[8] = (b[8]&63)|128;
+  // Custom UUIDv8: FNV-1a-128 of semantic keys, not record order, geometry
+  // or display names. This is a persistent object identity, not a signature.
+  function guid(key) {
+    let n = 0x6c62272e07bb014262b821756295c58dn;
+    for (const byte of new TextEncoder().encode(JSON.stringify(key)))
+      n = BigInt.asUintN(128,(n^BigInt(byte))*0x1000000000000000000013bn);
+    n = (n & ~(15n<<76n | 3n<<62n)) | (8n<<76n) | (2n<<62n);
     const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
-    let n = b.reduce((s,v) => s*256n + BigInt(v),0n), out = '';
+    let out = '';
     for (let i=0;i<22;i++,n>>=6n) out = alphabet[Number(n&63n)]+out;
-    return "'"+out+"'";
+    return out;
   }
   // STEP strings remain ASCII even for Uzbek or Cyrillic project names.
   function quote(value) {
@@ -64,9 +93,10 @@
     flush();
     return out+"'";
   }
-  const real = n => check(n).toFixed(9).replace(/0+$/,'').replace(/^-0\.$/,'0.');
+  const real = n => (Number.isFinite(n) && Math.abs(n)<1e20 ? n : bad())
+    .toFixed(9).replace(/0+$/,'').replace(/^-0\.$/,'0.');
   function ifc(project, plan) {
-    const {boundary,items} = prepare(project,plan);
+    const {boundary,items,idFor} = prepare(project,plan);
     const data = [];
     function entity(name, ...args) {
       const id = '#'+(data.length+1);
@@ -74,17 +104,22 @@
       return id;
     }
     const list = a => '('+a.join(',')+')';
-    const root = (name,label,...args) => entity(name,guid(),'$',quote(label),'$',...args);
+    const uid = (...key) => quote(idFor(...key));
+    const root = (name,key,label,...args) => entity(name,uid(name,...key),'$',quote(label),'$',...args);
     const point = (...coords) => entity('CARTESIANPOINT',list(coords.map(real)));
     const axis = (x=0,y=0,z=0) => entity('AXIS2PLACEMENT3D',point(x,y,z),'$','$');
     const zero = axis();
     const local = (rel,z=0) => entity('LOCALPLACEMENT',rel,z===0 ? zero : axis(0,0,z));
     const up = entity('DIRECTION','(0.,0.,1.)');
+    function placed(parent,x,y,z,ux=1,uy=0) {
+      const dir=entity('DIRECTION',list([real(ux),real(uy),'0.']));
+      return entity('LOCALPLACEMENT',parent,entity('AXIS2PLACEMENT3D',point(x,y,z),up,dir));
+    }
     const ctx = entity('GEOMETRICREPRESENTATIONCONTEXT',"'Model'","'Model'",3,'1.E-7',zero,'$');
     const units = entity('UNITASSIGNMENT',list(['LENGTHUNIT','AREAUNIT','VOLUMEUNIT'].map((u,i) =>
       entity('SIUNIT','*','.'+u+'.','$','.'+['METRE','SQUARE_METRE','CUBIC_METRE'][i]+'.'))));
     const label = project.name || 'JEYA Project';
-    const job = entity('PROJECT',guid(),'$',quote(label),quote(notice),'$',quote(plan.name),"'Konsepsiya'",list([ctx]),units);
+    const job = entity('PROJECT',uid('PROJECT'),'$',quote(label),quote(notice),'$',quote(plan.name),"'Konsepsiya'",list([ctx]),units);
     const shape = (id,type,geometry) => entity('PRODUCTDEFINITIONSHAPE','$','$',list([
       entity('SHAPEREPRESENTATION',ctx,quote(id),quote(type),list([geometry]))]));
     function outline(points,profile=false) {
@@ -94,14 +129,23 @@
     }
     const curves = (id,lines) => shape(id,'GeometricCurveSet',entity('GEOMETRICCURVESET',list(lines)));
     const base = local('$');
-    const site = root('SITE',project.location || label,'$',base,curves('FootPrint',[outline(boundary)]),'$','.ELEMENT.','$','$','$','$','$');
-    const aggregate = (parent,children) => {
-      if (children.length) entity('RELAGGREGATES',guid(),'$','$','$',parent,list(children));
+    const site = root('SITE',[],project.location || label,'$',base,curves('FootPrint',[outline(boundary)]),'$','.ELEMENT.','$','$','$','$','$');
+    const aggregate = (key,parent,children) => {
+      if (children.length) entity('RELAGGREGATES',uid('aggregate',...key),'$','$','$',parent,list(children));
     };
-    const contain = (container,children) => {
-      if (children.length) entity('RELCONTAINEDINSPATIALSTRUCTURE',guid(),'$','$','$',list(children),container);
+    const contain = (key,container,children) => {
+      if (children.length) entity('RELCONTAINEDINSPATIALSTRUCTURE',uid('contain',...key),'$','$','$',list(children),container);
     };
-    aggregate(job,[site]);
+    const relate = (key,obj,pset) => entity('RELDEFINESBYPROPERTIES',uid('properties',...key),'$','$','$',list([obj]),pset);
+    const prop = (name,type,value) => entity('PROPERTYSINGLEVALUE',quote(name),'$','IFC'+type+'('+value+')','$');
+    function areas(key,obj,type,values) {
+      const quantities=Object.entries(values).map(([name,value])=>entity('QUANTITYAREA',quote(name),'$','$',real(value),'$'));
+      const set = root('ELEMENTQUANTITY',key,'Qto_'+type+'BaseQuantities','$',list(quantities));
+      relate(['area',...key],obj,set);
+    }
+    const profile2D=entity('AXIS2PLACEMENT2D',point(0,0),'$');
+    const box = (w,d) => entity('RECTANGLEPROFILEDEF','.AREA.','$',profile2D,real(w),real(d));
+    aggregate(['job'],job,[site]);
     const buildings = [], annotations = [], layers = new Map();
     for (const f of items) {
       if (f.kind !== 'building') {
@@ -111,30 +155,64 @@
           ? entity('CIRCLE',axis(f.x,-f.y),real(f.radius)) : outline(f.points));
         continue;
       }
-      const placement = local(base), title = f.name || 'Bino';
-      const building = root('BUILDING',title,'$',placement,'$','$','.ELEMENT.','$','$','$');
+      const [[x,y]]=f.points, title=f.name || 'Bino';
+      const {width:w,depth:d,ux,uy}=f.rect || {};
+      const placement = f.proxy ? placed(base,x,-y,0) : placed(base,x,-y,0,ux,-uy);
+      const building = root('BUILDING',[f.id],title,'$',placement,'$','$','.ELEMENT.','$','$','$');
       buildings.push(building);
-      const profile = entity('ARBITRARYCLOSEDPROFILEDEF','.AREA.','$',outline(f.points,true));
-      const storeys = [], step = f.height / f.floors;
+      const props = [
+        prop('BuildingId','IDENTIFIER',quote(f.id)),
+        prop('Stage','TEXT',quote(notice)),
+        prop('Floors','INTEGER',f.floors),
+        prop('LevelHeight','LENGTHMEASURE',real(f.levelHeight)),
+        prop('Height','LENGTHMEASURE',real(f.height)),
+        prop('Representation','LABEL',quote(f.proxy ? 'Proxy / '+f.proxy : 'Shartli qobiq'))
+      ];
+      if (f.rect) props.push(prop('Width','LENGTHMEASURE',real(w)),prop('Depth','LENGTHMEASURE',real(d)));
+      if (!f.proxy) props.push(prop('IllustrativeWallThickness','LENGTHMEASURE',real(wall)),
+        prop('IllustrativeSlabThickness','LENGTHMEASURE',real(slab)));
+      relate(['model',f.id],building,root('PROPERTYSET',[f.id],'JEYA_Concept',list(props)));
+      areas([f.id],building,'Building',{GrossFootprintArea:f.footprintArea,GrossFloorArea:f.footprintArea*f.floors});
+      const storeys = [], step = f.levelHeight;
+      // In building-local IFC axes, the footprint spans [0,w] × [-d,0].
+      // The two return walls fit between the full-length walls, without
+      // overlapping corners. Every floor slab occupies the bottom 0.18 m.
+      const profiles = f.proxy ? [entity('ARBITRARYCLOSEDPROFILEDEF','.AREA.','$',
+        outline(f.points.map(([a,b])=>[a-x,b-y]),true))] :
+        [box(w,d),box(w,wall),box(d-2*wall,wall)];
       for (let i=0;i<f.floors;i++) {
+        const key=[f.id,i+1];
         const level = local(placement,step*i);
-        const storey = root('BUILDINGSTOREY',(i+1)+'-qavat','$',level,'$','$','.ELEMENT.',real(step*i));
+        const storey = root('BUILDINGSTOREY',key,(i+1)+'-qavat','$',level,'$','$','.ELEMENT.',real(step*i));
         storeys.push(storey);
-        // Proxy mass only. No load-bearing element or slab is asserted.
-        const solid = entity('EXTRUDEDAREASOLID',profile,zero,up,real(step));
-        const mass = root('BUILDINGELEMENTPROXY',title+' / '+(i+1),"'Konseptual hajm'",
-          local(level),shape('Body','SweptSolid',solid),quote((f.id || title)+'-'+(i+1)),'.NOTDEFINED.');
-        contain(storey,[mass]);
+        areas(key,storey,'BuildingStorey',{GrossFloorArea:f.footprintArea});
+        const pieces=[];
+        function piece(kind,code,label,loc,profile,height) {
+          const solid=entity('EXTRUDEDAREASOLID',profile,zero,up,real(height));
+          pieces.push(root(kind,[...key,code],title+' / '+(i+1)+' / '+label,"'Konsepsiya'",
+            loc,shape('Body','SweptSolid',solid),quote(key.join('-')+'-'+code),kind==='SLAB'?'.FLOOR.':'.NOTDEFINED.'));
+        }
+        if (f.proxy) {
+          piece('BUILDINGELEMENTPROXY','P','Proxy / '+f.proxy,local(level),profiles[0],step);
+        } else {
+          piece('SLAB','S','Plita',placed(level,w/2,-d/2,0),profiles[0],slab);
+          const centres=[[w/2,-wall/2],[w-wall/2,-d/2],[w/2,-d+wall/2],[wall/2,-d/2]];
+          centres.forEach(([a,b],j)=>{
+            const turn=j%2;
+            piece('WALL','W'+(j+1),'Devor '+(j+1),placed(level,a,b,slab,1-turn,turn),profiles[1+turn],step-slab);
+          });
+        }
+        contain(['storey',...key],storey,pieces);
       }
-      aggregate(building,storeys);
+      aggregate(['building',f.id],building,storeys);
     }
-    for (const {name,lines} of layers.values()) {
-      annotations.push(root('ANNOTATION',name,'$',local(base),curves('Annotation',lines)));
+    for (const [kind,{name,lines}] of layers) {
+      annotations.push(root('ANNOTATION',[kind],name,'$',local(base),curves('Annotation',lines)));
     }
-    aggregate(site,buildings);
-    contain(site,annotations);
+    aggregate(['site'],site,buildings);
+    contain(['site'],site,annotations);
     return ['ISO-10303-21;','HEADER;',
-      "FILE_DESCRIPTION(('JEYA conceptual massing'),'2;1');",
+      "FILE_DESCRIPTION(('JEYA conceptual envelopes and massing'),'2;1');",
       "FILE_NAME('JEYA.ifc','"+new Date().toISOString().slice(0,19)+"',('JEYA'),('JEYA'),'JEYA Project','JEYA Project','');",
       "FILE_SCHEMA(('IFC4'));",'ENDSEC;','DATA;',...data,'ENDSEC;','END-ISO-10303-21;',''].join('\r\n');
   }
@@ -200,8 +278,8 @@
     bed:['Gulzor',.53,.68,.17], trunk:['Tana',.24,.13,.055], crown:['Barglar',.07,.33,.095]
   };
   function glb(project,plan) {
-    const {boundary,items} = prepare(project,plan);
-    const doc = {asset:{version:'2.0',generator:'JEYA Project',extras:{notice}},
+    const {boundary,items,modelId,variant,idFor} = prepare(project,plan);
+    const doc = {asset:{version:'2.0',generator:'JEYA Project',extras:{notice,modelId,variant,units:'m'}},
       scene:0,scenes:[{name:(project.name || 'JEYA')+' / '+plan.name,nodes:[]}],
       nodes:[],meshes:[],materials:[],accessors:[],bufferViews:[],buffers:[]};
     const chunks = [], materials = new Map();
@@ -241,27 +319,33 @@
     const part = kind => ({kind,xyz:[],normals:[]});
     const ground = part('site'), edge = part('base');
     surface(ground,boundary,0,edge,-.35);
-    add('Hudud',mesh('Hudud',ground,edge));
+    add('Hudud',mesh('Hudud',ground,edge),{extras:{ifcGuid:idFor('SITE'),kind:'site'}});
     let plant;
     items.forEach((f,i)=>{
       const name = (f.name || f.kind)+' · '+(f.id ?? i+1);
+      const extras={id:f.id ?? i+1,kind:f.kind};
       if (f.kind==='tree') {
         if (plant===undefined) {
           const trunk=part('trunk'), crown=part('crown');
           tree(trunk,crown);
           plant=mesh('Daraxt',trunk,crown);
         }
-        add(name,plant,{translation:[f.x,0,f.y],scale:[f.radius,f.height,f.radius]});
+        add(name,plant,{translation:[f.x,0,f.y],scale:[f.radius,f.height,f.radius],
+          extras:{...extras,radius:f.radius,height:f.height}});
       } else if (f.kind==='building') {
         const roof=part('roof'), walls=part('building');
         surface(roof,f.points,f.height,walls);
-        add(name,mesh(name,roof,walls),{extras:{floors:f.floors,height:f.height}});
+        add(name,mesh(name,roof,walls),{extras:{...extras,ifcGuid:idFor('BUILDING',f.id),floors:f.floors,
+          height:f.height,levelHeight:f.levelHeight,footprintArea:f.footprintArea,grossFloorArea:f.footprintArea*f.floors,
+          ...(f.rect ? {width:f.rect.width,depth:f.rect.depth,
+            x:(f.points[0][0]+f.points[2][0])/2,y:(f.points[0][1]+f.points[2][1])/2,
+            rotationDeg:Number.isFinite(f.angle) ? f.angle : Math.atan2(f.rect.uy,f.rect.ux)*180/Math.PI} : {})}});
       } else {
         if (!Object.hasOwn(palette,f.kind)) bad();
         const layer=part(f.kind);
         // Thin display offsets preserve plan draw order at intersections.
         surface(layer,f.points,.008+.05*i/items.length);
-        add(name,mesh(name,layer));
+        add(name,mesh(name,layer),{extras});
       }
     });
     doc.buffers.push({byteLength:length});

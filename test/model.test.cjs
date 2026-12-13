@@ -31,19 +31,96 @@ test('IFC4 keeps model references local, unique IDs, escaped STEP text and store
     for (const [,ref] of stripped.matchAll(/#(\d+)/g))
       assert.ok(ids.has(ref),kind+' references an unknown entity');
     ids.add(n);
-    if (/^(?:PROJECT|SITE|BUILDING.*|REL.*|ANNOTATION)$/.test(kind)) {
+    if (/^(?:PROJECT|SITE|BUILDING.*|REL.*|ANNOTATION|SLAB|WALL|ELEMENTQUANTITY|PROPERTYSET)$/.test(kind)) {
       const [,guid] = args.match(/^'([0-3][a-zA-Z0-9_$]{21})',/);
       assert.ok(!guids.has(guid));
       guids.add(guid);
     }
   }
   assert.equal(file.match(/=IFCBUILDINGSTOREY\(/g).length,3);
-  assert.equal(file.match(/=IFCBUILDINGELEMENTPROXY\(/g).length,3);
-  assert.equal(file.match(/=IFCEXTRUDEDAREASOLID\(.+,3\.\);/g).length,3);
+  assert.doesNotMatch(file,/=IFCBUILDINGELEMENTPROXY\(/);
+  assert.equal(file.match(/=IFCWALL\(/g).length,12);
+  assert.equal(file.match(/=IFCSLAB\(/g).length,3);
+  assert.equal(file.match(/=IFCEXTRUDEDAREASOLID\(.+,2\.82\);/g).length,12);
+  assert.equal(file.match(/=IFCEXTRUDEDAREASOLID\(.+,0\.18\);/g).length,3);
+  assert.match(file,/IFCQUANTITYAREA\('GrossFootprintArea',\$,\$,9\.,\$\)/);
+  assert.match(file,/IFCQUANTITYAREA\('GrossFloorArea',\$,\$,27\.,\$\)/);
+  assert.equal(file.match(/'Qto_BuildingStoreyBaseQuantities'/g).length,3);
+  assert.match(file,/'JEYA_Concept'/);
+  assert.match(file,/'IllustrativeWallThickness',\$,IFCLENGTHMEASURE\(0\.2\)/);
+  assert.match(file,/'IllustrativeSlabThickness',\$,IFCLENGTHMEASURE\(0\.18\)/);
+  assert.doesNotMatch(file,/LoadBearing/i);
   assert.equal(file.match(/=IFCCIRCLE\(/g).length,2);
   assert.match(file,/IFCCARTESIANPOINT\(\(0\.,0\.,6\.\)\)/);
   assert.match(file,/IFCCARTESIANPOINT\(\(12\.,-4\.,0\.\)\)/);
   assert.equal(file.match(/=IFCRELCONTAINEDINSPATIALSTRUCTURE/g).length,4);
+});
+
+test('model, variant and building identity survive renaming, relocation, floor edits and reordering',()=>{
+  const p={...project,modelId:'project-1'};
+  const source={...plan.items[1],name:'A blok'};
+  const changed={...source,name:'Yangi blok',height:14,floors:4,points:source.points.map(([x,y])=>[x+1,y])};
+  const first={...plan,index:1,items:[source]};
+  const second={...plan,index:1,name:'Renamed',items:[{...source,id:'B2'},changed]};
+  const ids = file=>[...file.matchAll(/=IFC\w+\('([0-3][\w$]{21})',/g)].map(m=>m[1]);
+  const original=ifc(p,first);
+  const revised=ifc({...p,name:'Other project title'},second);
+  const old=ids(original), current=new Set(ids(revised));
+  assert.ok(old.length>30);
+  assert.ok(old.every(id=>current.has(id)));
+  assert.doesNotMatch(revised,/A blok \/ 4/);
+  assert.match(revised,/Yangi blok \/ 4 \/ Devor 4/);
+  assert.ok(ids(ifc({...p,modelId:'project-2'},first)).every(id=>!current.has(id)));
+  assert.ok(ids(ifc(p,{...first,index:2})).every(id=>!current.has(id)));
+  const {doc}=inspect(glb(p,second));
+  assert.equal(doc.asset.extras.modelId,p.modelId);
+  const [site,b2,b1]=doc.nodes;
+  assert.ok(revised.includes("IFCSITE('"+site.extras.ifcGuid+"'"));
+  assert.notEqual(b2.extras.ifcGuid,b1.extras.ifcGuid);
+  assert.ok(original.includes("IFCBUILDING('"+b1.extras.ifcGuid+"'"));
+  assert.equal(b1.extras.levelHeight,3.5);
+  assert.equal(b1.extras.grossFloorArea,36);
+  assert.equal(b1.extras.id,'B1');
+});
+
+test('rotated 5 × 2 m shell uses local offsets with non-overlapping returns and level-height input',()=>{
+  const obj={kind:'building',id:'N',name:"O'quv",floors:2,levelHeight:3.6,
+    points:[[3,2],[6,6],[4.4,7.2],[1.4,3.2]]};
+  const q={...plan,items:[obj]};
+  const file=ifc(project,q);
+  assert.match(file,/'O''quv \/ 2 \/ Plita'/);
+  assert.ok(file.includes('IFCDIRECTION((0.6,-0.8,0.))'));
+  for (const point of ['3.,-2.,0.','0.,0.,3.6','2.5,-1.,0.','2.5,-0.1,0.18','2.5,-1.9,0.18','0.1,-1.,0.18','4.9,-1.,0.18'])
+    assert.ok(file.includes('IFCCARTESIANPOINT(('+point+'))'),point);
+  const profiles=[...file.matchAll(/IFCRECTANGLEPROFILEDEF\(\.AREA\.,\$,#[0-9]+,([\d.]+),([\d.]+)\)/g)];
+  assert.deepEqual(profiles.map(m=>m.slice(1).map(Number)),[[5,2],[5,.2],[1.6,.2]]);
+  assert.equal(file.match(/=IFCEXTRUDEDAREASOLID\(.+,3\.42\);/g).length,8);
+  const {doc}=inspect(glb(project,q));
+  const {width,depth,rotationDeg,footprintArea,height}=doc.nodes[1].extras;
+  assert.equal(width,5);
+  assert.equal(doc.nodes[1].extras.x,3.7);
+  assert.equal(doc.nodes[1].extras.y,4.6);
+  assert.ok(Math.abs(depth-2)<1e-8);
+  assert.ok(Math.abs(rotationDeg-53.13010235415598)<1e-8);
+  assert.ok(Math.abs(footprintArea-10)<1e-8);
+  assert.equal(height,7.2);
+});
+
+test('nonrectangular, thin and too-short buildings use labelled proxy masses only',()=>{
+  const shapes=[
+    {points:[[1,1],[5,1],[4,4],[1,4]]},
+    {points:[[1,1],[5,1],[5,4],[2,4],[2,3],[1,3]]},
+    {points:[[1,1],[1.4,1],[1.4,6],[1,6]]},
+    {height:.54}
+  ];
+  for (const props of shapes) {
+    const q={...plan,items:[{...plan.items[1],...props}]};
+    const file=ifc(project,q);
+    assert.doesNotMatch(file,/=IFC(WALL|SLAB)\(|IllustrativeWallThickness/);
+    assert.match(file,/Proxy \//);
+    assert.equal(file.match(/=IFCBUILDINGELEMENTPROXY\(/g).length,3);
+    assert.equal(file.match(/=IFCEXTRUDEDAREASOLID\(/g).length,3);
+  }
 });
 
 function inspect(bytes) {
@@ -115,6 +192,8 @@ test('zero-height or invalid geometry cannot produce a plausible handoff',()=>{
     assert.throws(()=>fn(project,{...plan,items:[{...plan.items[1],height:NaN}]}));
     assert.throws(()=>fn(project,{...plan,items:[{...plan.items[1],height:0}]}));
     assert.throws(()=>fn(project,{...plan,items:[{...plan.items[1],floors:2.5}]}));
+    assert.throws(()=>fn(project,{...plan,items:[{...plan.items[1],levelHeight:4}]}));
+    assert.throws(()=>fn(project,{...plan,items:[plan.items[1],plan.items[1]]}));
   }
 });
 
