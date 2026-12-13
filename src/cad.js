@@ -155,7 +155,8 @@
       }
       const field=k=>'<label>'+fields[k]+'<input type="number" step="'+(k==='floors'?'1':'any')+
         '" data-param="'+k+'" value="'+Number(obj[k].toFixed(6))+'" required></label>';
-      pane.innerHTML=picker+btn('architect','Building2','Arxitektura muharriri','Arxitektura','ar-launch')+'<details class="bim-data"><summary>'+icon('Boxes')+'BIM elementlari</summary><div></div></details><form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
+      pane.innerHTML=picker+btn('architect','Building2','Arxitektura muharriri','Arxitektura','ar-launch')+
+        btn('engineering','Boxes','Karkas, armatura va tarmoqlar','Muhandislik','ar-launch')+'<details class="bim-data"><summary>'+icon('Boxes')+'BIM elementlari</summary><div></div></details><form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
         '<div class="cad-fields">'+['width','depth','x','y','angle','floors','levelHeight'].map(field).join('')+
         '<label>Jami balandlik<output>'+num(obj.height)+' m</output></label></div>'+
         '<div class="cad-action">'+btn('rotate','RotateCw','90° burish','90°','secondary')+
@@ -307,6 +308,11 @@
           cam.zoom=Math.max(.25,Math.min(500,.58*Math.min(canvas.clientWidth,canvas.clientHeight)/
             (Math.hypot(obj.width,obj.depth)*JeyaDraft.frame(canvas.clientWidth,canvas.clientHeight,project,cam).base)));
           redraw();break;
+        case 'engineering':
+          if(obj)JeyaEngEditor.open(revision.project,index,obj,spec=>{
+            revision.update(spec);sync();notify('Muhandislik yangilandi. Loyihaga yozish uchun Saqlashni bosing.');
+          },true);
+          break;
         case 'architect':
           if(obj)JeyaArchitect.open(revision.project,index,obj,spec=>{
             revision.update(spec);sync();notify('Arxitektura yangilandi. Loyihaga yozish uchun Saqlashni bosing.');

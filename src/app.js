@@ -361,6 +361,19 @@ function difference(i){
     (comparable?(edits||note('Bino parametrlari bir xil.')):note('Turli variantlar uchun umumiy ko‘rsatkichlar solishtirildi.'))+
     '<div class="modal-bottom">'+btn('history','Tarix','History','secondary')+btn('restore','Tiklash','RotateCw','primary','data-i="'+i+'"')+'</div>');
 }
+function engineering(){
+  const item=picked?.kind==='building'?picked:JeyaRevision.buildings(plan)[0];
+  if(!item){cad();return}
+  close();activePanel(false);
+  JeyaEngEditor.open(p,index,item,spec=>{
+    const rev=JeyaRevision.create(p,index,item.id);
+    rev.update(spec);
+    const next=rev.project;
+    next.cadType=next.type;
+    commit(next,index,'Muhandislik · '+letters[index]+' · '+spec.name,{retainView:true});
+    tab='summary';messages=[];renderSide();
+  });
+}
 function architect(){
   const item=picked?.kind==='building'?picked:JeyaRevision.buildings(plan)[0];
   if(!item){cad();return}
@@ -385,7 +398,7 @@ function cad(){
 }
 function projects(){
   show('Loyihalar',book.projects.map(({history},i)=>{const {at,p}=history.at(-1);return btn('open','<div><b>'+esc(p.name)+'</b><p>'+date(at)+' · '+esc(types[p.type])+'</p></div>'+svg(book.active===i?'Check':'ChevronRight'),'FolderOpen','file-item','data-i="'+i+'"')}).join('')+
-    '<div class="modal-bottom">'+btn('demo','Uy namunasi','Building2','secondary')+btn('new','Yangi loyiha','Plus','primary')+'</div>');
+    '<div class="modal-bottom">'+btn('engdemo','Karkas namunasi','Boxes','secondary')+btn('demo','Uy namunasi','Building2','secondary')+btn('new','Yangi loyiha','Plus','primary')+'</div>');
 }
 const formats={
   svg:['FileImage','SVG · A3','Tahrirlanadigan bosh reja','image/svg+xml'],
@@ -430,7 +443,8 @@ function download(k){
   const project={...p,warnings:audit.issues.map(i=>i.detail)};
   if(p.site?.crs==='LOCAL')project.warnings.push('Masshtab rasmdan olindi. Chegarani geodezik o‘lchov bilan tekshiring.');
   if(p.exampleRate)project.warnings.push('Namunaviy bazaviy narx ishlatilgan.');
-  const data=k==='json'?JSON.stringify({jeyaVersion:3,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
+  const engineering=Object.values(p.cad||{}).some(list=>list.some(b=>b.arch?.engineering));
+  const data=k==='json'?JSON.stringify({jeyaVersion:engineering?4:3,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
     (['ifc','glb'].includes(k)?JeyaModel:JeyaExport)[k](project,plan);
   deliver(new Blob([data],{type}),k==='report'?'html':k==='quantities'?'BIM.csv':k);
 }
@@ -438,7 +452,7 @@ async function loadSnapshot(file){
   if(file.size>32000000)throw Error('JSON fayli 32 MB dan katta.');
   let raw;
   try{raw=JSON.parse(await file.text())}catch{return false}
-  if(![1,2,3].includes(raw?.jeyaVersion))return false;
+  if(![1,2,3,4].includes(raw?.jeyaVersion))return false;
   const x=raw.project,d=JeyaStore.empty();
   if(!x||typeof x!=='object')throw Error('Loyiha ma’lumoti topilmadi.');
   if(typeof x.modelId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x.modelId))d.modelId=x.modelId;
@@ -467,6 +481,7 @@ async function loadSnapshot(file){
 }
 const handlers={
   home:()=>{close();activePanel(false);tab='summary';renderSide()},
+  engineering,engdemo:()=>{commit(JeyaEngineering.demo(),1,'Karkas namunasi',{newProject:true});engineering()},
   architect,demo:()=>{commit(JeyaDesign.demo(),1,'Uy namunasi',{newProject:true});architect()},
   projects,history:historyList,diff:b=>difference(+b.dataset.i),approve,prep,review,compare,cost:costs,layers,close,cad,
   sheet:()=>JeyaCad.sheet(p,plan,picked?.id),
@@ -503,6 +518,7 @@ const handlers={
     '<h3>4 · Saqlash</h3>'+note('Loyihalar shu qurilma va brauzerda saqlanadi. JSON nusxa parametrlarni saqlaydi. Uni fayl sifatida qayta ochish mumkin. Brauzer ma’lumotlarini tozalash mahalliy tarixni ham o‘chiradi.')+
     '<h3>5 · CAD / BIM</h3>'+note('Binoni tanlang. Burchaklardan tortib o‘lchamni, doira orqali burilishni o‘zgartiring. Aniq qiymatlarni panelda kiriting. Cheklovlar barcha variantlarga qo‘llanadi. AR · A3 tugmasi chizmani ochadi. Saqlash yangi versiya yaratadi.')+
     '<h3>6 · Arxitektura</h3>'+note('Binoni tanlang va Arxitekturani oching. Qavatlar turlicha tahrirlanadi. Kontur binoning barcha qavatlariga tegishli. Uy namunasini loyiha nomi ustiga bosib ochish mumkin.')+
+    '<h3>7 · Muhandislik</h3>'+note('Bino tanlang. Karkas o‘qlarini metrda, kesim va armaturani millimetrda kiriting. Tarmoqlarni rejada chizing. Nazorat bo‘limi kesishuvlarni ko‘rsatadi. Statika bo‘limida faqat tanlangan rigelning soddalashtirilgan hisobi bor.')+
     btn('new','Yangi loyiha','Plus','primary'))
 };
 function theme(light){
