@@ -9,6 +9,11 @@
     const a=b.width/2,d=b.depth/2;
     return [[-a,-d],[a,-d],[a,d],[-a,d]].map(([u,v])=>[b.x+u*c-v*s,b.y+u*s+v*c]);
   }
+  // The four resize handles belong to the oriented bounding box. The
+  // selectable silhouette, including a drag preview, is the actual footprint.
+  function outline(b){
+    return b.arch?JeyaArch.outline(b).map(q=>JeyaArch.world(b,q)):corners(b);
+  }
   const quantize=(n,step)=>step?Number((Math.round(n/step)*step).toFixed(6)):Number(n.toFixed(5));
   // Dragging a corner holds the diagonally opposite corner fixed in world space.
   function resize(b,corner,[x,y],snap){
@@ -106,16 +111,28 @@
     const buildings=plan.items.filter(o=>o.kind==='building');
     const handles=[];
     function footprint(item,selected,num,preview=false){
-      const desc=preview?item:JeyaEngine.parameters(item);
+      const desc=item;
       const cornersPx=corners(desc).map(pixel);
-      const centre=pixel([desc.x,desc.y]);
+      const ring=preview?outline(desc):item.points;
+      const centre=pixel(desc.arch?JeyaArch.world(desc,JeyaEngine.anchor(JeyaArch.outline(desc))):[desc.x,desc.y]);
       const color=preview?(options.invalid?'#f4987e':accent):selected?accent:wall;
       const m=Math.min(desc.width,desc.depth)*scale;
       ctx.save();
       if(preview)ctx.setLineDash([5,3]);
-      path(cornersPx,color,selected?2:1.4,selected?accent+'36':light?'#e5eef2':'#354953');
+      path(ring.map(pixel),color,selected?2:1.4,selected?accent+'36':light?'#e5eef2':'#354953');
       ctx.restore();
-      if(m>8&&Math.min(desc.width,desc.depth)>.4){
+      if(desc.arch){
+        if(selected&&!plotting){
+          ctx.save();ctx.setLineDash([4,5]);path(cornersPx,color+'8a',.8);ctx.restore();
+        }
+        if(m>=45&&!preview){
+          const planPoint=q=>pixel(JeyaArch.world(desc,q));
+          for(const room of desc.arch.levels[1]?.rooms||[]){
+            const {x,y,width:w,depth:d}=room;
+            path([[x,y],[x+w,y],[x+w,y+d],[x,y+d]].map(planPoint),color+'ad',.7);
+          }
+        }
+      }else if(m>8&&Math.min(desc.width,desc.depth)>.4){
         path(corners({...desc,width:desc.width-.4,depth:desc.depth-.4}).map(pixel),color,.7);
       }
       const mark='B'+String(num).padStart(2,'0');
@@ -152,5 +169,5 @@
     };
     return {pixel,world,scale,base,pick,gridUnit};
   }
-  globalThis.JeyaDraft={corners,quantize,resize,frame,draw};
+  globalThis.JeyaDraft={corners,outline,quantize,resize,frame,draw};
 })();

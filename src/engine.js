@@ -180,9 +180,14 @@
   // Preserve the entered angle (including whole turns) on each round trip.
   const parameterKeys=['id','name','x','y','width','depth','angle','floors','levelHeight'];
   function parameters(item){
-    if(item?.kind!=='building' || item.points?.length!==4)
-      throw new RangeError('Tahrirlash uchun to‘rtburchak bino tanlang.');
-    return Object.fromEntries(parameterKeys.map(key=>[key,item[key]]));
+    if(item?.kind!=='building' || !Array.isArray(item.points) ||
+        item.points.length!==(item.arch?.outline?.length??4))
+      throw new RangeError('Tahrirlash uchun bino tanlang.');
+    const spec=Object.fromEntries(parameterKeys.map(key=>[key,item[key]]));
+    // An inspector edit must never mutate the current revision through
+    // shared room, outline, or opening records.
+    if(item.arch)spec.arch=structuredClone(item.arch);
+    return spec;
   }
   function basis(angle){
     const t=angle*Math.PI/180;
@@ -203,50 +208,104 @@
       throw new RangeError('Qavatlar soni 1 dan 100 gacha butun son bo‘lsin.');
     if(!Number.isFinite(levelHeight) || levelHeight<2 || levelHeight>12)
       throw new RangeError('Qavat balandligi 2–12 m oralig‘ida bo‘lsin.');
+    if(Object.hasOwn(spec,'arch')){
+      const arch=structuredClone(JeyaArchCheck.validate(spec));
+      const points=JeyaArch.outline(spec).map(pt=>JeyaArch.world(spec,pt));
+      return {id,kind:'building',name:name.trim(),x,y,width,depth,angle,floors,levelHeight,arch,
+        height:floors*levelHeight+arch.roof.rise,points,edited:true};
+    }
     const [c,s]=basis(angle);
     const points=rect(-width/2,-depth/2,width,depth).map(([u,v])=>[x+c*u-s*v,y+s*u+c*v]);
     return {id,kind:'building',name:name.trim(),x,y,width,depth,angle,floors,levelHeight,
       height:floors*levelHeight,points,edited:true};
   }
 
-  // Intersect a segment with a rectangle centred on the local origin by
-  // clipping its parameter interval on both axes (Liang–Barsky).
-  function clips(a,b,w,h){
-    let lo=0, hi=1;
-    for(let k=0;k<2;k++){
-      const d=b[k]-a[k], r=k?h:w;
-      if(!d){if(Math.abs(a[k])>r) return false; continue;}
-      const s=(-r-a[k])/d, t=(r-a[k])/d;
-      lo=Math.max(lo,Math.min(s,t));
-      hi=Math.min(hi,Math.max(s,t));
-      if(lo>hi) return false;
+  // With concave footprints the centre can lie outside and both rings can
+  // have vertices on each other's boundaries. Compare all horizontal spans
+  // instead. Between consecutive vertex and intersection heights the order
+  // of edges cannot change, so one sample per open band suffices.
+  function spans(ring,y){
+    const hits=[];
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[j], b=ring[i];
+      if((a[1]>y)!==(b[1]>y)) hits.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));
     }
-    return true;
+    return hits.sort((a,b)=>a-b);
+  }
+  // A visible label and a reliable grab point for concave sites and buildings.
+  // Pick the centre of the largest horizontal span weighted by its band height.
+  function anchor(ring){
+    const cuts=[...new Set(ring.map(p=>p[1]))].sort((a,b)=>a-b);
+    let best=0, point=ring[0];
+    for(let i=1;i<cuts.length;i++){
+      const y=(cuts[i]+cuts[i-1])/2, hits=spans(ring,y);
+      for(let j=0;j<hits.length;j+=2){
+        const score=(hits[j+1]-hits[j])*(cuts[i]-cuts[i-1]);
+        if(score>best){
+          best=score;
+          point=[(hits[j]+hits[j+1])/2,y];
+        }
+      }
+    }
+    return point;
+  }
+  // Room sizes include partition walls. The shaft from the storey below
+  // also removes floor surface. Validation excludes partial shaft crossings.
+  function roomArea(b,floor,r){
+    const net=(r.width-.2)*(r.depth-.2);
+    const below=b.arch?.levels?.[floor-1]?.stairs||[];
+    return below.reduce((sum,s)=>{
+      const x=s.x+s.width/2,y=s.y+s.depth/2;
+      return x>=r.x&&x<=r.x+r.width&&y>=r.y&&y<=r.y+r.depth?sum-s.width*s.depth:sum;
+    },net);
+  }
+  // Return 2 for positive overlap (or an excursion beyond the site in
+  // containment mode), 1 for contact only, 0 for a clear separation.
+  function contact(left,right,site=false){
+    const eps=1e-8;
+    const [x,y,w,h]=bounds(left), [u,v,r,s]=bounds(right);
+    if(site){
+      if(x<u-eps || y<v-eps || x+w>u+r+eps || y+h>v+s+eps)return 2;
+    }else if(x>u+r+eps || y>v+s+eps || u>x+w+eps || v>y+h+eps)return 0;
+    const cuts=new Set(left.map(p=>p[1]));
+    for(const q of right)if(q[1]>y&&q[1]<y+h)cuts.add(q[1]);
+    let touch=false;
+    for(let i=0;i<left.length;i++){
+      const a=left[i],b=left[(i+1)%left.length];
+      for(let j=0;j<right.length;j++){
+        const c=right[j],d=right[(j+1)%right.length];
+        const p=cross(a,b,c),q=cross(a,b,d);
+        if(p*q<0 && cross(c,d,a)*cross(c,d,b)<0){
+          cuts.add(c[1]+(d[1]-c[1])*p/(p-q));
+          touch=true;
+        }else if(!touch&&(on(a,b,c)||on(a,b,d)||on(c,d,a)||on(c,d,b)))touch=true;
+      }
+    }
+    const heights=[...cuts].sort((a,b)=>a-b);
+    for(let i=1;i<heights.length;i++){
+      if(heights[i]-heights[i-1]<=eps)continue;
+      const mid=(heights[i]+heights[i-1])/2;
+      const a=spans(left,mid), b=spans(right,mid);
+      for(let j=0;j<a.length;j+=2){
+        let contained=false;
+        for(let k=0;k<b.length;k+=2){
+          if(!site && Math.min(a[j+1],b[k+1])-Math.max(a[j],b[k])>eps)return 2;
+          if(site && a[j]>=b[k]-eps && a[j+1]<=b[k+1]+eps){contained=true;break}
+        }
+        if(site&&!contained)return 2;
+      }
+    }
+    return touch?1:0;
   }
   function checkBuilding(building,boundary,items,warnings){
-    const {id,x,y,width,depth,angle}=building;
-    const [c,s]=basis(angle), w=width/2, h=depth/2, epsilon=1e-8;
-    const local=([a,b])=>[(a-x)*c+(b-y)*s,(b-y)*c-(a-x)*s];
-    // Classify all polygon edges in the building's own axes. An edge in
-    // the open footprint detects even a thin concave notch. When no edge
-    // enters the footprint, its centre determines the entire interior.
-    function contact(poly){
-      let a=local(poly.at(-1)), touch=false;
-      for(const p of poly){
-        const b=local(p);
-        if(clips(a,b,w-epsilon,h-epsilon)) return 2;
-        if(!touch && clips(a,b,w+epsilon,h+epsilon)) touch=true;
-        a=b;
-      }
-      return touch?1:0;
-    }
-    if(!inside([x,y],boundary) || contact(boundary)===2)
+    const {id,points}=building;
+    if(contact(points,boundary,true)===2)
       throw new RangeError('Bino uchastka chegarasidan chiqmoqda. Joylashuv yoki o‘lchamni o‘zgartiring.');
     const touches=new Set();
     for(const other of items){
       if(other.id===id) continue;
-      const code=contact(other.points);
-      const overlap=code===2 || inside([x,y],other.points);
+      const code=contact(points,other.points);
+      const overlap=code===2;
       if(overlap && other.kind==='building')
         throw new RangeError('Binolar ustma-ust tushmoqda. Bino joylashuvini tekshiring.');
       if(overlap && other.kind==='water')
@@ -268,7 +327,8 @@
           (!generated.has(id) && !/^custom-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(id)))
         throw new RangeError('Bino identifikatori ushbu variantga mos kelmadi.');
       if(changes.has(id)) throw new RangeError('Bitta bino ikki marta berilgan.');
-      const keys=spec.deleted===true?['id','deleted']:parameterKeys;
+      const keys=spec.deleted===true?['id','deleted']:
+        Object.hasOwn(spec,'arch')?[...parameterKeys,'arch']:parameterKeys;
       if(Object.keys(spec).some(k=>!keys.includes(k)) || !keys.every(k=>Object.hasOwn(spec,k)))
         throw new RangeError('Bino parametrlari to‘liq va to‘g‘ri berilishi kerak.');
       changes.set(id,spec.deleted===true?null:makeBuilding(spec));
@@ -624,5 +684,5 @@
     const boundary=siteOf(project);
     return design(project,boundary,envelope(boundary),index);
   }
-  globalThis.JeyaEngine=Object.freeze({generate,preview,parameters,area,inside});
+  globalThis.JeyaEngine=Object.freeze({generate,preview,parameters,area,inside,anchor,roomArea});
 })();

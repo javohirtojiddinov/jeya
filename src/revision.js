@@ -4,14 +4,21 @@
   'use strict';
   const buildings=q=>q.items.filter(o=>o.kind==='building');
   const params=item=>JeyaEngine.parameters(item);
+  function equal(a,b){
+    if(a===b)return true;
+    if(typeof a==='number'&&typeof b==='number')return Math.abs(a-b)<=1e-8;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length && keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
   function compare(a,b){
     const left=new Map(buildings(a).map(x=>[x.id,params(x)]));
     const right=new Map(buildings(b).map(x=>[x.id,params(x)]));
     const ids=new Set([...left.keys(),...right.keys()]);
     return [...ids].flatMap(id=>{
       const before=left.get(id),after=right.get(id);
-      const fields=before&&after?Object.keys(before).filter(k=>typeof before[k]==='number'
-        ? Math.abs(before[k]-after[k])>1e-8:before[k]!==after[k]):[];
+      const fields=before&&after?[...new Set([...Object.keys(before),...Object.keys(after)])]
+        .filter(k=>!equal(before[k],after[k])):[];
       if(before&&after&&!fields.length)return [];
       return [{id,before,after,fields}];
     });
