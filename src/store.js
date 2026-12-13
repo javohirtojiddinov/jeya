@@ -27,6 +27,14 @@
   function createBook(){
     return {active:0,projects:[{history:[{at:Date.now(),why:'Namuna yaratildi',p:{...structuredClone(sample),modelId:uid()},index:0}]}]};
   }
+  function starter(){
+    const book=createBook();
+    if(globalThis.JeyaDesign){
+      book.projects.push({history:[{at:Date.now(),why:'Uy namunasi',p:JeyaDesign.demo(),index:1}]});
+      book.active=1;
+    }
+    return book;
+  }
   function current(book){return book.projects[book.active].history.at(-1)}
   function record(book,p,index,why,options={}){
     const now=Date.now(),snapshot={at:now,why,p:structuredClone(validate(p)),index};
@@ -59,7 +67,7 @@
     return new Promise((resolve,reject)=>{
       const req=db.transaction('studio').objectStore('studio').get('book-v1');
       req.onsuccess=()=>{
-        const book=req.result||createBook();
+        const book=req.result||starter();
         for(const project of book.projects){
           const id=project.history.at(-1).p.modelId||uid();
           for(const item of project.history)item.p.modelId??=id;
@@ -77,5 +85,5 @@
       tx.objectStore('studio').put(book,'book-v1');
     });
   }
-  globalThis.JeyaStore={types,limits,templates,uid,empty,validate,current,createBook,record,open,save};
+  globalThis.JeyaStore={types,limits,templates,uid,empty,validate,current,createBook,starter,record,open,save};
 })();
