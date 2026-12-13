@@ -126,3 +126,22 @@ test('An empty house can be saved as a draft, but cannot be approved or ranked a
   assert.match(JeyaSupervisor.ask('Tavsiya ber',next,empty,0).reply,/bino/);
   assert.ok(!JeyaSupervisor.review({...next,type:'park'},empty,0).incomplete);
 });
+test('BIM CSV lists actual IFC IDs, protects text cells, separates proxy volumes and uses local decimals',()=>{
+  const p={...JeyaStore.empty('house'),name:'=DEMO'};
+  const s=create(p,1);
+  s.update({...JeyaEngine.parameters(s.selection),name:'@Uy',width:10,depth:9,floors:2});
+  const file=JeyaExport.quantities(s.project,s.plan);
+  const rows=file.trimEnd().split('\r\n');
+  assert.equal(rows.length,11);
+  assert.ok(rows[1].includes("'=DEMO")&&rows[1].includes("'@Uy"));
+  assert.ok(rows[1].includes('0,18;16,2;'));
+  const step=JeyaModel.ifc(s.project,s.plan);
+  for(const row of rows.slice(1)){
+    const cells=row.split(';');
+    assert.equal(cells.length,13);
+    assert.ok(step.includes("('"+cells[7].slice(1,-1)+"',"));
+  }
+  s.update({...JeyaEngine.parameters(s.selection),depth:.2});
+  const proxy=JeyaExport.quantities(s.project,s.plan);
+  assert.ok(proxy.includes('Tashqi hajm')&&!proxy.includes('IfcSlab'));
+});

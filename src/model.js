@@ -95,6 +95,40 @@
   }
   const real = n => (Number.isFinite(n) && Math.abs(n)<1e20 ? n : bad())
     .toFixed(9).replace(/0+$/,'').replace(/^-0\.$/,'0.');
+  // Both the IFC writer and the quantity schedule consume the same local
+  // sections, offsets and semantic object keys. Return walls fit between the
+  // full-length walls. The slab occupies the first 0.18 m of each storey.
+  function storeyParts(f) {
+    const {width:w,depth:d}=f.rect || {};
+    if (f.proxy) return [{kind:'IfcBuildingElementProxy',code:'P',label:'Proxy / '+f.proxy,
+      length:w ?? null,width:d ?? null,height:f.levelHeight,area:f.footprintArea}];
+    const centres=[[w/2,-wall/2],[w-wall/2,-d/2],[w/2,-d+wall/2],[wall/2,-d/2]];
+    return [
+      {kind:'IfcSlab',code:'S',label:'Plita',length:w,width:d,height:slab,position:[w/2,-d/2,0]},
+      ...centres.map(([x,y],j)=>{
+        const turn=j%2;
+        return {kind:'IfcWall',code:'W'+(j+1),label:'Devor '+(j+1),length:turn?d-2*wall:w,
+          width:wall,height:f.levelHeight-slab,position:[x,y,slab,1-turn,turn]};
+      })
+    ];
+  }
+  function measure(f,storey,part,idFor) {
+    const {kind,code,length,width,height}=part;
+    const key=[f.id,storey,code];
+    return {buildingId:f.id,buildingName:f.name || 'Bino',storey,
+      guid:idFor(kind.slice(3).toUpperCase(),...key),kind,tag:key.join('-'),
+      length,width,height,volume:(part.area ?? length*width)*height};
+  }
+  function quantities(project,plan) {
+    const {items,idFor}=prepare(project,plan), rows=[];
+    for (const f of items) {
+      if (f.kind!=='building') continue;
+      const parts=storeyParts(f);
+      for (let storey=1;storey<=f.floors;storey++)
+        for (const part of parts) rows.push(measure(f,storey,part,idFor));
+    }
+    return rows;
+  }
   function ifc(project, plan) {
     const {boundary,items,idFor} = prepare(project,plan);
     const data = [];
@@ -175,33 +209,28 @@
       areas([f.id],building,'Building',{GrossFootprintArea:f.footprintArea,GrossFloorArea:f.footprintArea*f.floors});
       const storeys = [], step = f.levelHeight;
       // In building-local IFC axes, the footprint spans [0,w] × [-d,0].
-      // The two return walls fit between the full-length walls, without
-      // overlapping corners. Every floor slab occupies the bottom 0.18 m.
-      const profiles = f.proxy ? [entity('ARBITRARYCLOSEDPROFILEDEF','.AREA.','$',
-        outline(f.points.map(([a,b])=>[a-x,b-y]),true))] :
-        [box(w,d),box(w,wall),box(d-2*wall,wall)];
+      const parts=storeyParts(f), profiles=new Map();
+      for (const part of parts) {
+        const key=part.length+'x'+part.width;
+        if (!profiles.has(key)) profiles.set(key,f.proxy
+          ? entity('ARBITRARYCLOSEDPROFILEDEF','.AREA.','$',outline(f.points.map(([a,b])=>[a-x,b-y]),true))
+          : box(part.length,part.width));
+        part.profile=profiles.get(key);
+      }
       for (let i=0;i<f.floors;i++) {
         const key=[f.id,i+1];
         const level = local(placement,step*i);
         const storey = root('BUILDINGSTOREY',key,(i+1)+'-qavat','$',level,'$','$','.ELEMENT.',real(step*i));
         storeys.push(storey);
         areas(key,storey,'BuildingStorey',{GrossFloorArea:f.footprintArea});
-        const pieces=[];
-        function piece(kind,code,label,loc,profile,height) {
-          const solid=entity('EXTRUDEDAREASOLID',profile,zero,up,real(height));
-          pieces.push(root(kind,[...key,code],title+' / '+(i+1)+' / '+label,"'Konsepsiya'",
-            loc,shape('Body','SweptSolid',solid),quote(key.join('-')+'-'+code),kind==='SLAB'?'.FLOOR.':'.NOTDEFINED.'));
-        }
-        if (f.proxy) {
-          piece('BUILDINGELEMENTPROXY','P','Proxy / '+f.proxy,local(level),profiles[0],step);
-        } else {
-          piece('SLAB','S','Plita',placed(level,w/2,-d/2,0),profiles[0],slab);
-          const centres=[[w/2,-wall/2],[w-wall/2,-d/2],[w/2,-d+wall/2],[wall/2,-d/2]];
-          centres.forEach(([a,b],j)=>{
-            const turn=j%2;
-            piece('WALL','W'+(j+1),'Devor '+(j+1),placed(level,a,b,slab,1-turn,turn),profiles[1+turn],step-slab);
-          });
-        }
+        const pieces=parts.map(part=>{
+          const row=measure(f,i+1,part,idFor);
+          const loc=part.position ? placed(level,...part.position) : local(level);
+          const solid=entity('EXTRUDEDAREASOLID',part.profile,zero,up,real(row.height));
+          return entity(row.kind.slice(3).toUpperCase(),quote(row.guid),'$',
+            quote(row.buildingName+' / '+row.storey+' / '+part.label),'$',"'Konsepsiya'",
+            loc,shape('Body','SweptSolid',solid),quote(row.tag),row.kind==='IfcSlab'?'.FLOOR.':'.NOTDEFINED.');
+        });
         contain(['storey',...key],storey,pieces);
       }
       aggregate(['building',f.id],building,storeys);
@@ -362,5 +391,5 @@
     for (const c of chunks) { bytes.set(c,offset); offset+=c.length; }
     return bytes;
   }
-  globalThis.JeyaModel=Object.freeze({ifc,glb});
+  globalThis.JeyaModel=Object.freeze({ifc,glb,quantities});
 })();

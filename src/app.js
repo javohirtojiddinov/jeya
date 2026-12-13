@@ -378,6 +378,7 @@ const formats={
   svg:['FileImage','SVG · A3','Tahrirlanadigan bosh reja','image/svg+xml'],
   dxf:['DraftingCompass','DXF','Metrda, CAD qatlamlari','application/dxf'],
   report:['Printer','A3 hisobot','HTML · oching va PDF sifatida chop eting','text/html'],
+  quantities:['Boxes','BIM · CSV','Qavatlar, elementlar, hajmlar va IFC ID','text/csv'],
   csv:['FileSpreadsheet','CSV','Dastlabki qiymat jadvali','text/csv'],
   png:['Camera','PNG','Joriy ko‘rinish','image/png'],
   jpg:['Image','JPG','Joriy ko‘rinish','image/jpeg'],
@@ -390,7 +391,7 @@ function exportList(){
   show('Eksport',note(esc(p.name)+' · '+letters[index]+' variant · '+(p.approved?'Tanlangan konsepsiya':'Tasdiqlanmagan eskiz'))+
     '<div class="export-grid">'+(JeyaRevision.buildings(plan).length?
     btn('sheet','<div><b>AR · A3</b><p>Reja, fasad va kesim · SVG / PDF</p></div>','PencilRuler','file-item'):'')+
-    Object.entries(formats).filter(([k])=>k!=='geojson'||p.site?.crs==='WGS84').map(([key,[icon,label,help]])=>
+    Object.entries(formats).filter(([k])=>(k!=='geojson'||p.site?.crs==='WGS84')&&(k!=='quantities'||JeyaRevision.buildings(plan).length)).map(([key,[icon,label,help]])=>
       btn('download','<div><b>'+label+'</b><p>'+help+'</p></div>',icon,'file-item','data-key="'+key+'"')).join('')+'</div>'+
     note('Fayllar dastlabki o‘rganish uchun mo‘ljallangan. IFC4 va GLB mahalliy koordinatalardagi soddalashtirilgan modellardir. Hisobotga topshiriq va nazorat qaydlari kiritiladi.'));
 }
@@ -418,7 +419,7 @@ function download(k){
   if(p.exampleRate)project.warnings.push('Namunaviy bazaviy narx ishlatilgan.');
   const data=k==='json'?JSON.stringify({jeyaVersion:2,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
     (['ifc','glb'].includes(k)?JeyaModel:JeyaExport)[k](project,plan);
-  deliver(new Blob([data],{type}),k==='report'?'html':k);
+  deliver(new Blob([data],{type}),k==='report'?'html':k==='quantities'?'BIM.csv':k);
 }
 async function loadSnapshot(file){
   if(file.size>2000000)return false;

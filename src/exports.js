@@ -412,13 +412,23 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     return JSON.stringify({type:'FeatureCollection',features});
   }
 
+  function cell(v) {
+    if (typeof v === 'number') return String(num(v)).replace('.',',');
+    let value = plain(v);
+    if (/^[\s\u200b-\u200f\uFEFF]*[=+@\-＝＋＠－]/u.test(value)) value = "'" + value;
+    return '"' + value.replaceAll('"','""') + '"';
+  }
+  function quantities(p,m){
+    const headers=['Loyiha','Variant','Bino ID','Bino','Qavat','Element','Belgi','IFC GlobalId',
+      'Uzunlik (m)','Eni (m)','Balandlik (m)','Hajm (m³)','Izoh'];
+    const value=n=>n==null?'':+n.toFixed(9);
+    const rows=JeyaModel.quantities(p,m).map(r=>[p.name,'ABC'[m.index],r.buildingId,r.buildingName,r.storey,
+      r.kind,r.tag,r.guid,value(r.length),value(r.width),value(r.height),value(r.volume),
+      r.kind==='IfcBuildingElementProxy'?'Tashqi hajm. Material miqdori hisoblanmagan.':
+        'Shartli qobiq. Eshik va deraza o‘rinlari ayrilmagan. Qurilish uchun yaroqsiz.']);
+    return '\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(';')).join('\r\n')+'\r\n';
+  }
   function csv(p, m) {
-    function cell(v) {
-      if (typeof v === 'number') return String(num(v)).replace('.',',');
-      let value = plain(v);
-      if (/^[\s\u200b-\u200f\uFEFF]*[=+@\-＝＋＠－]/u.test(value)) value = "'" + value;
-      return '"' + value.replaceAll('"','""') + '"';
-    }
     const rows = [
       ['JEYA PROJECT', p.name], ['Variant',m.name], ['Holati',status(p)], ['Izoh',notice],
       ['Maydon (m²)',m.area], ['Bazaviy narx (so‘m/m²)',p.rate], ['Budjet (so‘m)',p.budget || 'Kiritilmagan'],
@@ -501,5 +511,5 @@ ${limitSchedule(p,m)}
 ${list.length ? '<ul>' + list.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : ''}
 </section></html>`;
   }
-  globalThis.JeyaExport = Object.freeze({svg,dxf,geojson,csv,report});
+  globalThis.JeyaExport = Object.freeze({svg,dxf,geojson,csv,quantities,report});
 })();

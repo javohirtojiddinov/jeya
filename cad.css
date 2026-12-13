@@ -62,6 +62,13 @@ dialog.cad-work[open]{display:grid;grid-template-rows:64px minmax(0,1fr) 30px}
 .cad-total details p{margin-top:7px}
 .cad-reset{margin-top:10px;padding:6px 0;font-size:12px}
 .cad-empty{text-align:center;padding:30px 10px}
+.bim-data{margin:0 0 15px;padding:10px 12px;border-radius:10px;background:var(--soft);font-size:12px}
+.bim-data summary{cursor:pointer;display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:600}
+.bim-data summary::after{margin-left:auto;content:'+'}.bim-data[open] summary::after{content:'−'}
+.bim-data select{margin:11px 0 4px}
+.bim-data section div{display:grid;grid-template-columns:1fr auto;gap:4px;border-bottom:1px solid var(--edge);padding:8px 0;overflow-wrap:anywhere}
+.bim-data code,.bim-data small{font-size:11px;color:var(--sub);line-height:1.5;user-select:text;grid-column:1/-1}
+.bim-data p{margin:10px 0 5px;line-height:1.6}
 .cad-empty h3{margin-top:13px}
 .cad-empty p{margin-bottom:16px}
 .cad-help,.cad-alert{font-size:12px;color:var(--sub);line-height:1.5;margin-bottom:16px;overflow-wrap:anywhere}
@@ -74,7 +81,7 @@ dialog.cad-work[open]{display:grid;grid-template-rows:64px minmax(0,1fr) 30px}
 .cad-limit small{color:var(--text);font-size:13px;font-weight:550}
 .cad-limit .pass{color:var(--accent)}.cad-limit .fail{color:var(--warning)}
 #cad-limits button{width:100%}
-.cad-confirm{padding:22px;width:min(90vw,420px)}
+dialog.glass.cad-confirm{padding:22px;width:min(90vw,420px)}
 .cad-confirm .row{margin-top:18px;justify-content:flex-end}
 .cad-foot{justify-content:space-between;font-size:11px;background:var(--strip);color:var(--faint);padding:0 20px;border-top:1px solid var(--edge)}
 .cad-state{color:var(--accent)}

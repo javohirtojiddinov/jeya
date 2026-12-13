@@ -148,13 +148,32 @@
       }
       const field=k=>'<label>'+fields[k]+'<input type="number" step="'+(k==='floors'?'1':'any')+
         '" data-param="'+k+'" value="'+Number(obj[k].toFixed(6))+'" required></label>';
-      pane.innerHTML=picker+'<form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
+      pane.innerHTML=picker+'<details class="bim-data"><summary>'+icon('Boxes')+'BIM elementlari</summary><div></div></details><form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
         '<div class="cad-fields">'+['width','depth','x','y','angle','floors','levelHeight'].map(field).join('')+
         '<label>Jami balandlik<output>'+num(obj.height)+' m</output></label></div>'+
         '<div class="cad-action">'+btn('rotate','RotateCw','90° burish','90°','secondary')+
         '<button type="submit" class="secondary" data-cad="apply">'+icon('Check')+'Qo‘llash</button></div></form>'+
         '<div class="cad-readout"><span>Bitta qavat</span><b>'+fmt(obj.width*obj.depth)+' m²</b></div>'+
         '<div class="cad-readout"><span>Jami maydon</span><b>'+fmt(obj.width*obj.depth*obj.floors)+' m²</b></div>'+reset;
+      one('.bim-data').ontoggle=e=>{
+        if(!e.target.open)return;
+        const rows=JeyaModel.quantities(revision.project,{...revision.plan,items:[obj]});
+        const group=one('.bim-data div');
+        const proxy=rows[0].kind==='IfcBuildingElementProxy';
+        const total=kind=>fmt(rows.filter(r=>r.kind===kind).reduce((s,r)=>s+r.volume,0),4)+' m³';
+        group.innerHTML='<select aria-label="Qavat">'+Array.from({length:obj.floors},(_,i)=>
+          '<option value="'+(i+1)+'">'+(i+1)+'-qavat · +'+num(i*obj.levelHeight)+' m</option>').join('')+
+          '</select><section></section><p>'+(proxy?'Tashqi hajm · '+total('IfcBuildingElementProxy'):
+          'Bino bo‘yicha devorlar · '+total('IfcWall')+'<br>Plitalar · '+total('IfcSlab'))+'</p>'+
+          '<small>Shartli model. Eshik va deraza o‘rinlari ayrilmagan. O‘zgarishdan so‘ng Qo‘llash tugmasini bosing.</small>';
+        const select=group.querySelector('select');
+        select.onchange=()=>{
+          group.querySelector('section').innerHTML=rows.filter(r=>r.storey===+select.value).map(r=>
+            '<div><b>'+esc(r.tag)+' · '+(r.kind==='IfcWall'?'Devor':r.kind==='IfcSlab'?'Plita':'Hajm')+'</b>'+
+            '<span>'+fmt(r.volume,4)+' m³</span><code>'+esc(r.guid)+'</code></div>').join('');
+        };
+        select.onchange();
+      };
       one('#cad-list').onchange=e=>{
         const nextId=list[e.target.value].id;
         if(!flush()){e.target.value=list.indexOf(obj);return}
@@ -163,7 +182,7 @@
       const form=one('#cad-form');
       form.onsubmit=e=>{e.preventDefault();flush()};
       form.oninput=()=>{
-        pending(form);
+        one('.bim-data').open=false;pending(form);
         const read=k=>one('[data-param="'+k+'"]').valueAsNumber;
         const total=read('floors')*read('levelHeight');
         one('output').textContent=Number.isFinite(total)?num(total)+' m':'—';
