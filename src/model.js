@@ -32,6 +32,24 @@
         Math.hypot(c-a+uy*depth,d-b-ux*depth)>1e-7) return null;
     return {width,depth,ux,uy};
   }
+  // Append the same solids used by the engineering editor. Bars are a
+  // schedule on their host, never additional concrete or duplicate meshes.
+  function appendEngineering(f) {
+    const {frame,routes}=f.arch.engineering;
+    if(frame) {
+      const {members,bars}=JeyaFrame.build(f,{paths:false});
+      const byId=new Map();
+      for(const bar of bars) {
+        if(!byId.has(bar.memberId))byId.set(bar.memberId,{steelKg:0,coverMm:frame.cover,spacingMm:frame.spacing});
+        const schedule=byId.get(bar.memberId);
+        schedule[bar.role+'Count']=bar.count;
+        schedule[bar.role+'DiaMm']=bar.dia;
+        schedule.steelKg+=bar.kg;
+      }
+      for(const m of members)f.components.push({...m,rebar:byId.get(m.id)});
+    }
+    if(routes.length)for(const s of JeyaMEP.build(f).segments)f.components.push(s);
+  }
   function prepare(project, plan) {
     const {width:w, depth:d} = project;
     const boundary = ring(plan.boundary ?? project.boundary ?? [[0,0],[w,0],[w,d],[0,d]]);
@@ -64,6 +82,7 @@
         f.angle=check(f.angle??0);
         f.proxy=null;
         f.components=JeyaArch.build(f);
+        if(f.arch.engineering)appendEngineering(f);
         const expected=JeyaArch.outline(f).map(p=>JeyaArch.world(f,p));
         if(expected.length!==points.length || expected.some(([x,y],i)=>
           !Number.isFinite(x+y)||Math.hypot(x-points[i][0],y-points[i][1])>1e-6))bad();
@@ -131,12 +150,23 @@
   }
   const classes = {
     wall:'IfcWall', partition:'IfcWall', slab:'IfcSlab', window:'IfcWindow',
-    door:'IfcDoor', stair:'IfcStairFlight', roof:'IfcRoof', foundation:'IfcFooting'
+    door:'IfcDoor', stair:'IfcStairFlight', roof:'IfcRoof', foundation:'IfcFooting',
+    column:'IfcColumn',beam:'IfcBeam',service:'IfcBuildingElementProxy'
   };
   const names = {
     wall:'Tashqi devor',partition:'Ichki devor',slab:'Plita',window:'Deraza',
-    door:'Eshik',stair:'Zinapoya',roof:'Tom',foundation:'Poydevor'
+    door:'Eshik',stair:'Zinapoya',roof:'Tom',foundation:'Poydevor',
+    column:'Ustun',beam:'Rigel',service:'Tarmoq qamrovi'
   };
+  const engineeringRole=role=>role==='column'||role==='beam'||role==='service';
+  const materialKey=row=>row.role==='service'?'service-'+row.system:row.role;
+  function engineeringData(p) {
+    const axis={axis:p.axis,axisLength:p.length};
+    if(p.kind!=='service')return {...axis,label:p.label,rebar:p.rebar};
+    const systemLabel=JeyaMEP.systems[p.system].label;
+    return {...axis,system:p.system,systemLabel,routeId:p.routeId,routeName:p.name,
+      sizeMm:p.size,label:systemLabel+' / '+p.name,proxy:'square-envelope'};
+  }
   const rectPoints=({x,y,width:w,depth:d})=>[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
   function spaces(f,floor,idFor) {
     return (f.arch.levels[floor]?.rooms||[]).map(r=>({
@@ -150,7 +180,8 @@
     for(const p of f.components) {
       const role=p.kind;
       const code=(role==='wall'||role==='partition')?p.hostId:
-        (role==='door'||role==='window')?p.openingId:role==='stair'?p.stairId:'';
+        (role==='door'||role==='window')?p.openingId:role==='stair'?p.stairId:
+        engineeringRole(role)?p.id:'';
       if(code==null||!classes[role])bad();
       const key=role+(code===''?'':'-'+code);
       const level=floors[p.floor-1];
@@ -165,7 +196,8 @@
       let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity,volume=0;
       const loop=first.roomId?rectPoints(f.arch.levels[storey].rooms.find(r=>r.id===first.roomId)):JeyaArch.outline(f);
       const edge=first.edge;
-      let u=1,v=0;
+      const alongY=engineeringRole(role)&&first.axis==='Y';
+      let u=alongY?0:1,v=alongY?1:0;
       if(Number.isInteger(edge)&&role!=='foundation') {
         const [x,y]=loop[edge], [a,b]=loop[(edge+1)%loop.length];
         const len=positive(Math.hypot(a-x,b-y));
@@ -184,6 +216,13 @@
       const guid=idFor(kind.slice(3).toUpperCase(),f.id,storey,key);
       const row={buildingId:f.id,buildingName:f.name||'Bino',storey,kind,tag,guid,role,
         length:maxU-minU,width:maxV-minV,height:maxZ-minZ,volume,pieceIds:parts.map(p=>p.id)};
+      if(engineeringRole(role))Object.assign(row,engineeringData(first));
+      // Elbows can trim or extend the square visualization. Schedule the
+      // original centreline length, while retaining the actual proxy volume.
+      if(role==='service') {
+        row.length=first.length;
+        row.width=row.height=first.size/1000;
+      }
       return {row,key,parts,origin:[minX,minY,minZ-index*f.levelHeight],size:[maxX-minX,maxY-minY,maxZ-minZ]};
     }));
   }
@@ -249,8 +288,10 @@
       return entity('LOCALPLACEMENT',parent,entity('AXIS2PLACEMENT3D',point(x,y,z),up,dir));
     }
     const ctx = entity('GEOMETRICREPRESENTATIONCONTEXT',"'Model'","'Model'",3,'1.E-7',zero,'$');
+    const kg=items.some(f=>f.arch?.engineering?.frame)
+      ?entity('SIUNIT','*','.MASSUNIT.','.KILO.','.GRAM.'):null;
     const units = entity('UNITASSIGNMENT',list(['LENGTHUNIT','AREAUNIT','VOLUMEUNIT'].map((u,i) =>
-      entity('SIUNIT','*','.'+u+'.','$','.'+['METRE','SQUARE_METRE','CUBIC_METRE'][i]+'.'))));
+      entity('SIUNIT','*','.'+u+'.','$','.'+['METRE','SQUARE_METRE','CUBIC_METRE'][i]+'.')).concat(kg?[kg]:[])));
     const label = project.name || 'JEYA Project';
     const job = entity('PROJECT',uid('PROJECT'),'$',quote(label),quote(notice),'$',quote(plan.name),"'Konsepsiya'",list([ctx]),units);
     const shape = (id,type,geometry) => entity('PRODUCTDEFINITIONSHAPE','$','$',list([
@@ -281,7 +322,7 @@
     const styles=new Map();
     function style(item,role) {
       if(!styles.has(role)) {
-        const [name,...rgb]=palette[role];
+        const [name,...rgb]=appearance(role);
         const colour=entity('COLOURRGB','$',...rgb.map(real));
         const shading=entity('SURFACESTYLESHADING',colour,role==='window'?'0.55':'0.');
         styles.set(role,entity('SURFACESTYLE',quote(name),'.BOTH.',list([shading])));
@@ -299,12 +340,30 @@
       const points=entity('CARTESIANPOINTLIST3D',list(coords));
       return entity('TRIANGULATEDFACESET',points,'$','.T.',list(faces.map(face=>list(face.map(i=>i+1)))),'$');
     }
+    function engineeringProperties(row,obj,key) {
+      const mm=(label,n)=>prop(label,'LENGTHMEASURE',real(n/1000));
+      const props=[prop('LocalAxis','LABEL',quote(row.axis))];
+      if(row.role==='service'){
+        props.push(prop('RouteId','IDENTIFIER',quote(row.routeId)),
+          prop('RouteName','LABEL',quote(row.routeName)),
+          prop('SystemCode','IDENTIFIER',quote(row.system)),
+          prop('SystemName','LABEL',quote(row.systemLabel)),
+          prop('Representation','LABEL',quote(row.proxy)),mm('EnvelopeSize',row.sizeMm));
+      }else{
+        const r=row.rebar;
+        props.push(prop('MemberMark','IDENTIFIER',quote(row.label)),
+          mm('Cover',r.coverMm),mm('MainBarDiameter',r.mainDiaMm),
+          prop('MainBarCount','INTEGER',r.mainCount),mm('TieDiameter',r.tieDiaMm),
+          prop('TieCount','INTEGER',r.tieCount),mm('NominalTieSpacing',r.spacingMm));
+      }
+      relate(key,obj,root('PROPERTYSET',key,'JEYA_Engineering',list(props)));
+    }
     function writeLevel(f,groups,index,storey,level) {
       const number=index+1, baseZ=index*f.levelHeight, hosts=new Map(), inserts=[], products=[];
       let floorSlab;
       for(const {row,parts,key} of groups){
         const role=row.role,p=parts[0],tess=parts.some(q=>q.top);
-        const solids=parts.map(q=>style(tess?tessellate(q,baseZ):sweep(q,baseZ),role));
+        const solids=parts.map(q=>style(tess?tessellate(q,baseZ):sweep(q,baseZ),materialKey(row)));
         const body=shape('Body',tess?'Tessellation':'SweptSolid',solids);
         let extra;
         switch(role) {
@@ -318,15 +377,24 @@
           case 'roof':extra=[roofType[f.arch.roof.type]];break;
           case 'foundation':extra=[f.arch.foundation.type==='strip'?'.STRIP_FOOTING.':'.NOTDEFINED.'];break;
           case 'partition':extra=['.PARTITIONING.'];break;
+          case 'column':extra=['.COLUMN.'];break;
+          case 'beam':extra=['.BEAM.'];break;
           default:extra=['.NOTDEFINED.'];
         }
         const loc=local(level);
+        const proxy=role==='service';
         const obj=entity(row.kind.slice(3).toUpperCase(),quote(row.guid),'$',
-          quote(names[role]+' / '+number+' / '+key),'$',"'Konsepsiya'",loc,body,quote(row.tag),...extra);
+          quote(names[role]+' / '+number+' / '+(row.label||key)),'$',
+          proxy?quote('MEP proxy / '+row.system):"'Konsepsiya'",loc,body,quote(row.tag),...extra);
         products.push(obj);
-        const q=entity('QUANTITYVOLUME',"'ModelVolume'",'$','$',real(row.volume),'$');
+        const q=[entity('QUANTITYVOLUME',proxy?"'EnvelopeVolume'":"'ModelVolume'",'$','$',real(row.volume),'$')];
+        if(engineeringRole(role)){
+          q.push(entity('QUANTITYLENGTH',"'AxisLength'",'$','$',real(row.axisLength),'$'));
+          if(row.rebar)q.push(entity('QUANTITYWEIGHT',"'NominalRebarWeight'",'$',kg,real(row.rebar.steelKg),'$'));
+        }
         const keys=['element',f.id,number,key];
-        relate(keys,obj,root('ELEMENTQUANTITY',keys,'JEYA_ModelQuantities','$',list([q])));
+        relate(keys,obj,root('ELEMENTQUANTITY',keys,'JEYA_ModelQuantities','$',list(q)));
+        if(engineeringRole(role))engineeringProperties(row,obj,['engineering',f.id,number,key]);
         if(role==='partition'||role==='wall')hosts.set(p.hostId,{obj,loc});
         if(role==='slab')floorSlab={obj,loc};
         if(role==='door'||role==='window')inserts.push({obj,p,key});
@@ -490,6 +558,7 @@
   }
   const palette = {
     site:['Yer',.36,.57,.23], base:['Zamin',.24,.21,.12], building:['Fasad',.68,.46,.28],
+    column:['Ustun',.47,.54,.61],beam:['Rigel',.30,.37,.45],
     wall:['Tashqi devor',.83,.74,.56],partition:['Ichki devor',.67,.76,.73],
     window:['Deraza',.12,.52,.65],door:['Eshik',.52,.24,.09],stair:['Zinapoya',.71,.43,.22],
     slab:['Plita',.38,.44,.49],foundation:['Poydevor',.21,.24,.28],
@@ -497,6 +566,11 @@
     water:['Suv',.045,.39,.55], road:['Yo‘l',.19,.22,.25], sport:['Sport',.63,.25,.14],
     bed:['Gulzor',.53,.68,.17], trunk:['Tana',.24,.13,.055], crown:['Barglar',.07,.33,.095]
   };
+  function appearance(kind) {
+    if(!kind.startsWith('service-'))return palette[kind];
+    const {label,color}=JeyaMEP.systems[kind.slice(8)];
+    return [label,...[1,3,5].map(i=>parseInt(color.slice(i,i+2),16)/255)];
+  }
   function glb(project,plan) {
     const {boundary,items,modelId,variant,idFor} = prepare(project,plan);
     const doc = {asset:{version:'2.0',generator:'JEYA Project',extras:{notice,modelId,variant,units:'m'}},
@@ -525,7 +599,7 @@
     function mesh(name,...parts) {
       const primitives = parts.map(({kind,xyz,normals})=>{
         if (!materials.has(kind)) {
-          const [label,...rgb] = palette[kind];
+          const [label,...rgb] = appearance(kind);
           const glass=kind==='window';
           materials.set(kind,doc.materials.push({name:label,...(glass?{alphaMode:'BLEND'}:{}),pbrMetallicRoughness:{
             baseColorFactor:[...rgb,glass?.45:1],metallicFactor:0,roughnessFactor:kind==='water'||glass?.19:.83}})-1);
@@ -554,7 +628,7 @@
           extras:{kind:'IfcBuildingStorey',storey:i+1,ifcGuid:idFor('BUILDINGSTOREY',f.id,i+1),
             spaces:spaces(f,i+1,idFor)}})-1);
         for(const {row,parts} of groups){
-          const geometry=part(row.role),label=names[row.role]+' · '+row.tag;
+          const geometry=part(materialKey(row)),label=names[row.role]+' · '+(row.label||row.tag);
           for(const p of parts) {
             const {vertices,faces}=shell(p);
             const points=vertices.map(([x,y,h])=>[x,h-z,y]);
@@ -562,7 +636,8 @@
           }
           contents.push(doc.nodes.push({name:label,mesh:mesh(label,geometry),
             extras:{kind:row.kind,role:row.role,ifcGuid:row.guid,tag:row.tag,
-              storey:row.storey,volume:row.volume,pieceIds:row.pieceIds}})-1);
+              storey:row.storey,volume:row.volume,pieceIds:row.pieceIds,
+              ...(engineeringRole(row.role)?engineeringData(parts[0]):{})}})-1);
         }
       });
     }

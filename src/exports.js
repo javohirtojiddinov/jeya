@@ -226,6 +226,16 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     const next = () => (handle++).toString(16).toUpperCase();
     const dims = [], list = buildings(m);
     const advanced=list.filter(b=>b.item.arch);
+    const engineered=advanced.filter(b=>b.item.arch.engineering);
+    const engLayer=(group,floor,role)=>group+'_'+String(floor).padStart(2,'0')+'_'+role.toUpperCase();
+    if(engineered.length){
+      const count=Math.max(...engineered.map(b=>b.levels));
+      // Keep the architectural plan readable. CAD users can isolate each discipline.
+      const palettes={KR:{axis:8,column:3,beam:5,rebar:30},MEP:{water:4,drain:93,heat:1,power:2,air:6}};
+      for(let f=1;f<=count;f++)for(const [group,colors] of Object.entries(palettes)){
+        for(const [key,color] of Object.entries(colors))layers.push([engLayer(group,f,key),-color]);
+      }
+    }
     const layerFor=(level,kind)=>'AR_'+String(level).padStart(2,'0')+'_'+kind;
     if(advanced.length){
       layers.push(['AR_ROOF',-30],['AR_FOUNDATION',-8]);
@@ -394,6 +404,55 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
         }
       }
     }
+    function engineering(b){
+      const item=b.item,frame=item.arch.engineering.frame;
+      const {members,bars,segments}=JeyaEngineering.build(item);
+      const world=pt=>JeyaArch.world(item,pt);
+      function line3(layer,a,z){
+        entity('LINE',layer,'AcDbLine');
+        const [x,y]=cad(world(a)),[u,v]=cad(world(z));
+        put(10,x,20,y,30,point(a[2]),11,u,21,v,31,point(z[2]));
+      }
+      if(frame)for(let f=1;f<=b.levels;f++){
+        const layer=engLayer('KR',f,'axis'),z=(f-1)*item.levelHeight;
+        const axis=(a,c,id)=>{
+          line3(layer,[...a,z],[...c,z]);link(b);put(1000,id);
+          text(layer,cad(world(a)),id,Math.min(.18,item.width/80,item.depth/80),upright(-item.angle));
+        };
+        frame.xs.forEach((x,i)=>axis([x,-.5],[x,item.depth+.5],String(i+1)));
+        frame.ys.forEach((y,i)=>axis([-.5,y],[item.width+.5,y],String.fromCharCode(65+i)));
+      }
+      for(const r of members){
+        poly(engLayer('KR',r.floor,r.kind),r.points.map(world));
+        // An elevated closed footprint with thickness represents the full prism.
+        put(38,point(r.z),39,point(r.height));link(b);
+        put(1000,cadText(r.id),1000,cadText(r.label),1040,point(r.volume));
+      }
+      for(const s of segments){
+        const layer=engLayer('MEP',s.floor,s.system);
+        line3(layer,s.start,s.end);link(b);
+        put(1000,cadText(s.id),1000,cadText(s.routeId),1040,point(s.size/1000));
+        for(const chunk of cadChunks(s.name))put(1000,chunk);
+        // A vertical centreline otherwise projects to a single point on plan.
+        if(s.axis==='Z'){
+          const [x,y]=cad(world(s.start));
+          entity('CIRCLE',layer,'AcDbCircle');
+          put(10,x,20,y,30,point(s.start[2]),40,point(s.size/2000));
+          link(b);put(1000,cadText(s.id));
+        }
+      }
+      // Rebar centrelines retain their actual Z heights. Compact each group
+      // before appending another to bound the group-code array on large grids.
+      for(const group of bars){
+        const first=data.length,layer=engLayer('KR',group.floor,'rebar');
+        for(const path of group.paths)for(let k=1;k<path.length;k++){
+          line3(layer,path[k-1],path[k]);
+          put(1001,'JEYA',1000,cadText(b.id),1000,cadText(group.id),1000,cadText(group.memberId),
+            1000,group.role,1040,point(group.dia/1000));
+        }
+        if(data.length>first)data.push(data.splice(first).join('\r\n'));
+      }
+    }
     poly('BOUNDARY',boundary(p));
     let index=0;
     for (const item of m.items) {
@@ -409,6 +468,7 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
       link(b);
       if(item.arch)architecture(b);
       else if (b.box?.inner) { poly('WALL_INNER',b.box.inner); link(b); }
+      if(item.arch?.engineering)engineering(b);
       const ring=b.ring.map(cad);
       const center=cad(b.anchor);
       const lines=[b.tag+' / '+b.id, ...Array.from(b.name).reduce((rows,c)=>{
@@ -441,6 +501,8 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
       'WALL_INNER   /   0.20 m shartli ichki kontur. Devor qalinligi tekshirilmagan.',size*.7,0,false);
     if(advanced.length)text('NOTE',[0,-9*size],
       'AR_01 = 1-qavat. Boshqa qavatlar, tom va poydevor qatlamlarini alohida yoqing. Eshik ochilishi shartli.',size*.7,0,false);
+    if(engineered.length)text('NOTE',[0,-10.4*size],
+      'KR_01 va MEP_01 qatlamlarini yoqing. Armatura va tarmoqlar fazoviy o‘q chiziqlarida berilgan.',size*.7,0,false);
     put(0,'ENDSEC',0,'EOF');
     data[data.indexOf('SEED')] = handle.toString(16).toUpperCase();
     return data.join('\r\n') + '\r\n';
@@ -499,6 +561,8 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     const detailed=new Set(m.items.filter(i=>i.kind==='building'&&i.arch).map(i=>i.id));
     const rows=JeyaModel.quantities(p,m).map(r=>[p.name,'ABC'[m.index],r.buildingId,r.buildingName,r.storey,
       r.kind,r.tag,r.guid,value(r.length),value(r.width),value(r.height),value(r.volume),
+      r.role==='service'?'Tarmoq · '+r.systemLabel+' · '+r.routeName+' · '+r.sizeMm+' mm. Hajm shartli kvadrat qamrovga tegishli.':
+      r.role==='column'||r.role==='beam'?r.label+' · Karkasning geometrik hajmi. Qurilish uchun yaroqsiz.':
       detailed.has(r.buildingId)?'Element hajmi model bo‘yicha. O‘lchamlar qamrov chegaralari. Qurilish uchun yaroqsiz.':
       r.kind==='IfcBuildingElementProxy'?'Tashqi hajm. Material miqdori hisoblanmagan.':
         'Shartli qobiq. Eshik va deraza o‘rinlari ayrilmagan. Qurilish uchun yaroqsiz.']);
