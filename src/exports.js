@@ -1,4 +1,4 @@
-// The four formats use the same local metre coordinates and cost lines as the viewer.
+// All formats use the same local metre coordinates and cost lines as the viewer.
 (() => {
   'use strict';
   const styles = {
@@ -69,6 +69,7 @@
     const sub = (y,str) => label(1180,y,str,16,700,muted);
     const outline = points(boundary(p));
     const groups = kinds.filter(kind => m.items.some(i => i.kind === kind));
+    const refs = buildings(m);
     const geom = groups.map(kind => {
       const [name,layer,fill,stroke] = styles[kind];
       const shapes = m.items.filter(i => i.kind === kind).map((item,i) => {
@@ -79,7 +80,12 @@
           const shade = ['#398761','#509e6d','#4e9866','#42885f'][i%4];
           return `<g><circle id="${layer}-${i}" cx="${coord(x)}" cy="${coord(y)}" r="${radius}" fill="${shade}" fill-opacity=".88">${title}</circle><circle cx="${coord(x)}" cy="${coord(y)}" r="${coord(radius*0.12)}" fill="#275c46" stroke="none"/></g>`;
         }
-        return `<polygon id="${layer}-${i}" points="${points(item.points)}">${title}</polygon>`;
+        const shape = `<polygon id="${layer}-${i}" points="${points(item.points)}">${title}</polygon>`;
+        if (kind !== 'building' || !refs[i].box) return shape;
+        const {box,ring,tag} = refs[i];
+        const [x,y] = along(ring[0],vector(ring[0],ring[2]),.5);
+        const font = Math.min(16/scale, Math.min(box.w,box.h)/2.4);
+        return shape + `<g stroke="none">${label(x,y+font*.35,tag,font,700,'#fff','middle')}</g>`;
       });
       return `<g id="${layer}" fill="${fill}" stroke="${stroke}" stroke-width="${0.82 / scale}">${shapes.join('')}</g>`;
     }).join('\n');
@@ -146,50 +152,179 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
 </svg>`;
   }
 
-  // DXF is deliberately ASCII. Convert screen Y to upward-positive engineering Y.
+  // Geometric quantities are derived from the edited footprints, never from screen extents.
+  const vector = (a,b) => [b[0]-a[0],b[1]-a[1]];
+  const along = (a,v,k) => [a[0]+k*v[0],a[1]+k*v[1]];
+  const length = (a,b) => Math.hypot(...vector(a,b));
+  function signedArea(ring) {
+    return ring.reduce((sum,[x,y],i) => {
+      const [u,v] = ring[(i+1)%ring.length];
+      return sum + x*v - y*u;
+    },0)/2;
+  }
+  function rect(ring) {
+    if (ring.length !== 4) return null;
+    const [a,b,c,d] = ring, w = length(a,b), h = length(a,d);
+    if (!w || !h) return null;
+    const u = vector(a,b).map(v=>v/w), v = vector(a,d).map(n=>n/h);
+    if (Math.abs(u[0]*v[0]+u[1]*v[1]) > 1e-7 ||
+        length(c,along(b,v,h)) > Math.min(w,h)*1e-7) return null;
+    const at = (x,y) => along(along(a,u,x),v,y);
+    const t = .20;
+    return {w,h,inner:Math.min(w,h) > 2*t + 1e-9
+      ? [at(t,t),at(w-t,t),at(w-t,h-t),at(t,h-t)] : null};
+  }
+  function buildings(m) {
+    return m.items.filter(item=>item.kind==='building').map((item,i)=>{
+      let ring=item.points;
+      if (ring.length > 3 && length(ring[0],ring.at(-1)) < 1e-10) ring=ring.slice(0,-1);
+      if (ring.length < 3 || !(Math.abs(signedArea(ring))>0)) throw Error('Bino konturini tekshiring.');
+      const tag='B'+String(i+1).padStart(2,'0');
+      return {ring,tag,box:rect(ring),area:Math.abs(signedArea(ring)),
+        id:plain(item.id) || tag, name:plain(item.name) || 'Bino',
+        levels:item.floors == null ? null : num(item.floors),
+        height:item.height == null ? null : num(item.height)};
+    });
+  }
+
+  // R2000 ASCII DXF. Keep user data in a single group, escaping CAD control sequences.
+  function cadChunks(value) {
+    const parts=[];
+    let out='';
+    for (const char of plain(value)) {
+      const part = char.replace(/[^\x20-\x7e]|[\\%]/g,
+        c=>'\\U+'+c.charCodeAt(0).toString(16).padStart(4,'0').toUpperCase());
+      if (out.length + part.length > 250) {parts.push(out);out='';}
+      out+=part;
+    }
+    return [...parts,out];
+  }
+  const cadText = value => cadChunks(value)[0];
   function dxf(p, m) {
     const [w,h] = bounds(p);
     const data = [];
     const put = (...pairs) => data.push(...pairs);
-    const point = n => +num(n).toFixed(7);
-    const layers = [['0',7],['BOUNDARY',1],['NOTE',7],...kinds.map(k => [styles[k][1],styles[k][4]])];
-    const size = Math.min(w,h) / 66;
+    const point = n => +num(n).toFixed(9);
+    const cad = ([x,y]) => [point(x),point(h-y)];
+    const layers = [['0',7],['BOUNDARY',1],['NOTE',7],['SITE_DIM',2],['BLDG_DIM',4],
+      ['BLDG_LABEL',7],['WALL_INNER',5],...kinds.map(k => [styles[k][1],styles[k][4]])];
+    const size = Math.min(w,h) / 100;
     let handle = 256;
-    const hex = value => value.toString(16).toUpperCase();
+    const next = () => (handle++).toString(16).toUpperCase();
+    const dims = [], list = buildings(m);
+    // True aligned measurements. Use the outer normal of each edge so either winding works.
+    function measure(ring,box,building) {
+      const layer = building ? 'BLDG_DIM' : 'SITE_DIM';
+      const direction = signedArea(ring)>0 ? -1 : 1;
+      const count = box ? 2 : ring.length;
+      for (let i=0;i<count;i++) {
+        const a=ring[i], b=ring[(i+1)%ring.length], len=length(a,b);
+        if (len < 1e-8) continue;
+        const u=vector(a,b).map(n=>n/len), v=[-direction*u[1],direction*u[0]];
+        const font = Math.min(size*(building ? .7 : 1),len/10);
+        const start=along(a,v,3*font), end=along(b,v,3*font);
+        const label=along(along(start,u,len/2),v,font);
+        const angle=Math.atan2(u[1],u[0])*180/Math.PI;
+        dims.push({id:next(),name:'*D'+(dims.length+1),a,b,start,end,u,v,angle,label,len,font,layer,building});
+      }
+    }
+    const site=boundary(p).map(cad);
+    const siteBox=rect(site);
+    // Imported sites can have thousands of edges. Use two overall extents for irregular sites.
+    if (siteBox) measure(site,siteBox);
+    else {
+      const xs=site.map(a=>a[0]),ys=site.map(a=>a[1]);
+      const x1=Math.min(...xs),x2=Math.max(...xs),y1=Math.min(...ys),y2=Math.max(...ys);
+      const box=[[x1,y2],[x2,y2],[x2,y1],[x1,y1]];
+      measure(box,rect(box));
+    }
+    for (const b of list) measure(b.ring.map(cad),b.box,b);
+
     put(0,'SECTION',2,'HEADER',9,'$ACADVER',1,'AC1015',9,'$INSUNITS',70,6,
-      9,'$HANDSEED',5,hex(handle + m.items.length + 2),9,'$MEASUREMENT',70,1,
-      9,'$EXTMIN',10,0,20,point(-2*size),30,0,9,'$EXTMAX',10,point(w),20,point(h),30,0,0,'ENDSEC');
+      9,'$HANDSEED',5,'SEED',9,'$MEASUREMENT',70,1,
+      9,'$EXTMIN',10,point(-5*size),20,point(-8*size),30,0,
+      9,'$EXTMAX',10,point(w+size*5),20,point(h+5*size),30,0,0,'ENDSEC');
     const table = (name,id,count) => put(0,'TABLE',2,name,5,id,330,0,100,'AcDbSymbolTable',70,count);
+    const record = (name,id,owner,type) => put(0,name,name==='DIMSTYLE'?105:5,id,330,owner,
+      100,'AcDbSymbolTableRecord',100,type);
     put(0,'SECTION',2,'TABLES');
     table('LTYPE','1',1);
-    put(0,'LTYPE',5,'2',330,'1',100,'AcDbSymbolTableRecord',
-      100,'AcDbLinetypeTableRecord',2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,0,0,'ENDTAB',
-      0,'TABLE',2,'LAYER',5,'3',330,0,100,'AcDbSymbolTable',70,layers.length);
-    for (const [index,[name,color]] of layers.entries()) {
-      put(0,'LAYER',5,hex(16 + index),330,'3',100,'AcDbSymbolTableRecord',
-        100,'AcDbLayerTableRecord',2,name,70,0,62,color,6,'CONTINUOUS');
+    record('LTYPE','2','1','AcDbLinetypeTableRecord');
+    put(2,'CONTINUOUS',70,0,3,'Solid line',72,65,73,0,40,0,0,'ENDTAB');
+    table('LAYER','3',layers.length);
+    for (const [name,color] of layers) {
+      record('LAYER',next(),'3','AcDbLayerTableRecord');
+      put(2,name,70,0,62,color,6,'CONTINUOUS');
     }
     put(0,'ENDTAB');
-    table('BLOCK_RECORD','4',2);
-    const spaces = [['5','*Model_Space'],['6','*Paper_Space']];
-    for (const [id,name] of spaces) {
-      put(0,'BLOCK_RECORD',5,id,330,'4',100,'AcDbSymbolTableRecord',100,'AcDbBlockTableRecord',2,name);
+    table('STYLE','7',1);
+    record('STYLE','8','7','AcDbTextStyleTableRecord');
+    put(2,'Standard',70,0,40,0,41,1,50,0,71,0,42,point(size),3,'arial.ttf',4,'',0,'ENDTAB');
+    table('APPID','9',1);
+    record('APPID','A','9','AcDbRegAppTableRecord');
+    put(2,'JEYA',70,0,0,'ENDTAB');
+    table('DIMSTYLE','B',1);
+    put(100,'AcDbDimStyleTable');
+    record('DIMSTYLE','C','B','AcDbDimStyleTableRecord');
+    put(2,'Standard',70,0,3,'<> m',40,1,41,point(size*.45),42,point(size*.3),
+      44,point(size*.45),140,point(size*.7),147,point(size*.3),77,1,271,3,277,2,340,'8',0,'ENDTAB');
+    const blocks = [{id:'5',name:'*Model_Space'},{id:'6',name:'*Paper_Space'},...dims];
+    table('BLOCK_RECORD','4',blocks.length);
+    for (const {id,name} of blocks) {
+      record('BLOCK_RECORD',id,'4','AcDbBlockTableRecord');
+      put(2,name);
     }
     put(0,'ENDTAB',0,'ENDSEC',0,'SECTION',2,'BLOCKS');
-    for (const [idx,[id,name]] of spaces.entries()) {
-      put(0,'BLOCK',5,hex(32 + idx*2),330,id,100,'AcDbEntity',8,'0',100,'AcDbBlockBegin',
-        2,name,70,0,10,0,20,0,30,0,3,name,1,'',
-        0,'ENDBLK',5,hex(33 + idx*2),330,id,100,'AcDbEntity',8,'0',100,'AcDbBlockEnd');
-    }
-    put(0,'ENDSEC',0,'SECTION',2,'ENTITIES');
-    const entity = (kind,layer,subclass) => put(0,kind,5,hex(handle++),330,'5',
+
+    let owner='5';
+    const entity = (kind,layer,subclass) => put(0,kind,5,next(),330,owner,
       100,'AcDbEntity',8,layer,100,subclass);
+    const pos = (code,[x,y]) => put(code,point(x),code+10,point(y),code+20,0);
+    function link(b) {
+      if (!b) return;
+      put(1001,'JEYA',1000,cadText(b.id));
+      for (const chunk of cadChunks(b.name)) put(1000,chunk);
+      if (b.levels != null) put(1070,b.levels);
+      if (b.height != null) put(1040,point(b.height));
+    }
+    function text(layer,at,label,font,angle=0,center=true) {
+      entity('TEXT',layer,'AcDbText');
+      pos(10,at);
+      put(40,point(font),1,cadText(label),50,point(angle),7,'Standard');
+      if (center) {put(72,1);pos(11,at);}
+      put(100,'AcDbText',73,center?2:0);
+    }
+    function line(a,b) {
+      entity('LINE','0','AcDbLine');
+      pos(10,a);pos(11,b);
+    }
+    const upright = a => ((a+270)%180)-90;
+    // Supply anonymous dimension blocks as well as the native dimension entities.
+    for (const block of blocks) {
+      const {id,name,font,u,v,start,end,a,b,label,len,angle}=block;
+      owner=id;
+      entity('BLOCK','0','AcDbBlockBegin');
+      put(2,name,70,font?1:0,10,0,20,0,30,0,3,name,1,'');
+      if (font) {
+        line(start,end);
+        for (const [base,tip] of [[a,start],[b,end]]) {
+          line(along(base,v,.25*font),along(tip,v,.5*font));
+          const slash=[u[0]+v[0],u[1]+v[1]];
+          line(along(tip,slash,-.34*font),along(tip,slash,.34*font));
+        }
+        text('0',label,len.toFixed(3)+' m',font,upright(angle));
+      }
+      entity('ENDBLK','0','AcDbBlockEnd');
+    }
+    owner='5';
+    put(0,'ENDSEC',0,'SECTION',2,'ENTITIES');
     function poly(layer,pts) {
       entity('LWPOLYLINE',layer,'AcDbPolyline');
       put(90,pts.length,70,1);
       for (const [x,y] of pts) put(10,point(x),20,point(h-y));
     }
     poly('BOUNDARY',boundary(p));
+    let index=0;
     for (const item of m.items) {
       if (!kinds.includes(item.kind)) continue;
       const layer = styles[item.kind][1];
@@ -198,10 +333,42 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
         entity('CIRCLE',layer,'AcDbCircle');
         put(10,point(x),20,point(h-y),30,0,40,point(item.radius ?? 1.5));
       } else poly(layer,item.points);
+      if (item.kind !== 'building') continue;
+      const b=list[index++];
+      link(b);
+      if (b.box?.inner) { poly('WALL_INNER',b.box.inner); link(b); }
+      const ring=b.ring.map(cad);
+      const center=ring.reduce((s,xy)=>along(s,xy,1/ring.length),[0,0]);
+      const lines=[b.tag+' / '+b.id, ...Array.from(b.name).reduce((rows,c)=>{
+        if (Array.from(rows.at(-1)).length >= 17) rows.push('');
+        rows[rows.length-1]+=c;
+        return rows;
+      },['']), (b.levels ?? '-')+' qavat / H '+(b.height==null?'-':point(b.height))+' m'];
+      const first=ring[0], second=b.box && b.box.h>b.box.w ? ring[3] : ring[1];
+      const [dx,dy]=vector(first,second);
+      const angle=upright(Math.atan2(dy,dx)*180/Math.PI);
+      const up=[-Math.sin(angle*Math.PI/180),Math.cos(angle*Math.PI/180)];
+      const font=Math.min(.7*size,Math.hypot(dx,dy)/Math.max(...lines.map(l=>l.length),1),
+        b.box ? Math.min(b.box.w,b.box.h)/(2*lines.length+1) : .6*size);
+      lines.forEach((label,i)=>{
+        text('BLDG_LABEL',along(center,up,((lines.length-1)/2-i)*font*1.65),label,font,angle);
+        link(b);
+      });
     }
-    entity('TEXT','NOTE','AcDbText');
-    put(10,0,20,point(-size * 2),30,0,40,point(size),1,
-      'JEYA PROJECT   /   DASTLABKI KONSEPSIYA   /   QURILISH UCHUN YAROQSIZ   /   METR',100,'AcDbText',0,'ENDSEC',0,'EOF');
+    for (const dim of dims) {
+      entity('DIMENSION',dim.layer,'AcDbDimension');
+      put(2,dim.name,3,'Standard');
+      pos(10,dim.end);pos(11,dim.label);
+      put(70,32,71,5,42,point(dim.len),1,'<>',100,'AcDbAlignedDimension');
+      pos(13,dim.a);pos(14,dim.b);
+      put(50,point(dim.angle),100,'AcDbRotatedDimension');
+      link(dim.building);
+    }
+    text('NOTE',[0,-6*size],'JEYA PROJECT   /   DASTLABKI KONSEPSIYA   /   QURILISH UCHUN YAROQSIZ   /   METR',size,0,false);
+    if (list.some(b=>b.box?.inner)) text('NOTE',[0,-7.6*size],
+      'WALL_INNER   /   0.20 m shartli ichki kontur. Devor qalinligi tekshirilmagan.',size*.7,0,false);
+    put(0,'ENDSEC',0,'EOF');
+    data[data.indexOf('SEED')] = handle.toString(16).toUpperCase();
     return data.join('\r\n') + '\r\n';
   }
 
@@ -264,6 +431,24 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     return '\uFEFF' + rows.map(row => [...row,...Array(5 - row.length).fill('')].map(cell).join(';')).join('\r\n') + '\r\n';
   }
 
+  function schedule(m) {
+    const rows = buildings(m);
+    if (!rows.length) return '';
+    const value = n => n == null ? '—' : display(n,2);
+    const sum = rows.reduce((v,b)=>v+b.area,0);
+    const allKnown = rows.every(b=>b.levels!=null);
+    const floorArea = allKnown ? rows.reduce((v,b)=>v+b.area*b.levels,0) : null;
+    return `<div class="buildings"><h2>Binolar ro‘yxati</h2>
+<table><thead><tr><th>Belgi va bino nomi</th><th>Asos, m²</th><th>Qavat</th><th>Balandlik, m</th><th>Jami, m²</th></tr></thead>
+<tbody>${rows.map(b=>`<tr><td><b>${b.tag}</b> · ${esc(b.name)}<br><small>ID ${esc(b.id)}</small></td>
+<td>${value(b.area)}</td><td>${value(b.levels)}</td><td>${value(b.height)}</td>
+<td>${value(b.levels==null ? null : b.area*b.levels)}</td></tr>`).join('')}</tbody>
+<tfoot><tr><th>Jami</th><th>${value(sum)}</th><th colspan="2"></th><th>${value(floorArea)}</th></tr></tfoot></table>
+<p><small>Qavatlar maydoni bino tashqi konturi bo‘yicha hisoblangan. Har bir qavatning maydoni bir xil deb olindi.</small></p>
+${rows.some(b=>b.box?.inner) ? '<p><small>DXF chizmasidagi 0,20 m ichki kontur shartli. Devor qalinligini konstruktor belgilaydi.</small></p>' : ''}
+</div>`;
+  }
+
   function report(p, m) {
     const list = warnings(p,m);
     return `<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -275,7 +460,9 @@ section{padding:3.5%;overflow-wrap:anywhere}button{display:block;margin:18px aut
 h1{font-size:32px;margin:0}h2{font-size:21px;margin:26px 0 8px}p,li{margin:4px 0 12px}small{color:#45695d}
 table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:8px;border-bottom:1px solid #d4e4da}th:first-child,td:first-child{text-align:left}
 thead,tfoot{background:#e0efe4}tr,li{break-inside:avoid}h1,h2{break-after:avoid}
-@media print{body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}button{display:none}main,section{margin:0;width:100%}main{break-after:page}main svg{width:420mm;height:296.8mm}section{padding:13mm 16mm;font-size:12pt}}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,550px),1fr));gap:28px}.tables>div{min-width:0}
+.buildings small{font-size:.87em}th{vertical-align:bottom}td small{font-variant-numeric:tabular-nums}
+@media print{body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}button{display:none}main,section{margin:0;width:100%}main{break-after:page}main svg{width:420mm;height:296.8mm}section{padding:13mm 16mm;font-size:12pt;box-decoration-break:clone;-webkit-box-decoration-break:clone}th,td{padding:6px 8px}h2{margin-top:16px}}
 </style>
 <button onclick="window.print()">Chop etish / PDF</button>
 <main>${svg(p,m)}</main>
@@ -286,11 +473,15 @@ ${p.brief ? `<h2>Texnik topshiriq</h2><p style="white-space:pre-wrap">${esc(p.br
 <h2>Maydonlar balansi</h2>
 <p>${areas(m).map(([label,area]) => label + ' — ' + display(area) + ' m² (' + pct(area,m) + ')').join(' &nbsp; · &nbsp; ')}</p>
 <p>${esc(m.areaMethod)}</p>
+<div class="tables">
+${schedule(m)}
+<div>
 <h2>Taxminiy xarajatlar</h2>
 <p>${p.rate > 0 ? 'Bazaviy narx — ' + money(p.rate) + '/m².' : 'Bazaviy narx kiritilmagan.'} ${p.budget > 0 ? 'Budjet — ' + money(p.budget) + '.' : 'Budjet kiritilmagan.'} ${esc(m.costBasis)}</p>
 <table><thead><tr><th>Ish turi</th><th>Miqdor</th><th>Birlik</th><th>Koeffitsiyent</th><th>Jami, so‘m</th></tr></thead><tbody>
 ${(m.costLines || []).map(i => `<tr><td>${esc(i.name)}</td><td>${display(i.quantity,3)}</td><td>${esc(i.unit)}</td><td>${display(i.factor,5)}</td><td>${p.rate > 0 ? display(i.amount,0) : '—'}</td></tr>`).join('')}
 </tbody><tfoot><tr><th colspan="4">Taxminiy jami</th><th>${p.rate > 0 ? display(m.totalCost,0) : '—'}</th></tr></tfoot></table>
+</div></div>
 <h2>Tekshiruv va cheklovlar</h2><p>${notice}</p>
 ${list.length ? '<ul>' + list.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : ''}
 </section></html>`;

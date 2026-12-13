@@ -126,3 +126,84 @@ test('GeoJSON round trip preserves georeference and does not import buildings as
   assert.ok(Math.abs(loaded.site.area - site.area) < 0.00001);
   assert.match(loaded.warning,/boundary/i);
 });
+
+const rotated = {
+  kind:'building', name:'O‘quv binosi', id:'2-17', floors:3, height:10.5,
+  points:[[20,10],[26,18],[22,21],[16,13]]
+};
+const drawingFor = item => dxf(project,{...plan,items:[item]});
+function entities(drawing, layer) {
+  const raw = drawing.split('\r\nENTITIES\r\n')[1].split('\r\n0\r\nENDSEC')[0].split('\r\n');
+  const out=[];
+  for(let i=0;i<raw.length;i+=2) {
+    if (raw[i] === '0') out.push([]);
+    out.at(-1).push([Number(raw[i]),raw[i+1]]);
+  }
+  return out.filter(tags=>tags.some(([code,name])=>code===8 && name===layer));
+}
+const valuesOf = (tags,code) => tags.filter(t=>t[0]===code).map(t=>t[1]);
+
+test('Native CAD dimensions follow edited rotated sides, not axis-aligned extents', () => {
+  const file=drawingFor(rotated);
+  const values = (f,layer) => entities(f,layer).map(tags=>Number(valuesOf(tags,42)[0]));
+  assert.deepEqual(values(file,'SITE_DIM'),[100,80]);
+  assert.deepEqual(values(file,'BLDG_DIM'),[10,5]);
+  const edited=drawingFor({...rotated,points:[[20,10],[29,22],[25,25],[16,13]]});
+  assert.deepEqual(values(edited,'BLDG_DIM'),[15,5]);
+  const [inner]=entities(file,'WALL_INNER');
+  assert.deepEqual(valuesOf(inner,10).map(Number),[19.96,25.72,22.04,16.28]);
+  assert.deepEqual(valuesOf(inner,20).map(Number),[69.72,62.04,59.28,66.96]);
+  const reversed=drawingFor({...rotated,points:rotated.points.slice().reverse()});
+  assert.deepEqual(valuesOf(entities(reversed,'WALL_INNER')[0],10).map(Number),
+    [16.28,22.04,25.72,19.96]);
+});
+
+test('Inner line is omitted for a thin rectangle or non-rectangular footprint', () => {
+  for (const points of [
+    [[0,0],[10,0],[10,.4],[0,.4]], [[0,0],[.39,0],[.39,2],[0,2]],
+    [[0,0],[5,0],[6,5],[1,5]], [[0,0],[2,0],[1,3]]
+  ]) assert.equal(entities(drawingFor({...rotated,points}),'WALL_INNER').length,0);
+});
+
+test('CAD keeps identity, name and level data, encoding text as one safe group', () => {
+  const file=drawingFor(rotated);
+  const labels=entities(file,'BLDG_LABEL').flatMap(t=>valuesOf(t,1));
+  assert.deepEqual(labels,['B01 / 2-17','O\\U+2018quv binosi','3 qavat / H 10.5 m']);
+  for (const layer of ['BUILDING','BLDG_LABEL','BLDG_DIM','WALL_INNER']) {
+    for (const tags of entities(file,layer)) {
+      assert.deepEqual(valuesOf(tags,1000),['2-17','O\\U+2018quv binosi']);
+      assert.deepEqual(valuesOf(tags,1070),['3']);
+      assert.deepEqual(valuesOf(tags,1040),['10.5']);
+    }
+  }
+  const attack=drawingFor({...rotated,name:'%%U\\P\r\n0\r\nEOF\r\n0\r\nLINE'});
+  assert.equal(attack.split('\r\nEOF\r\n').length,2);
+  assert.doesNotMatch(attack,/%%U|\\P/);
+});
+
+test('A3 schedule links ID and name to the plan, with true footprints, levels and height', () => {
+  const html=report(project,{...plan,items:[{...rotated,name:'<img src=x>',id:'A&B'}]});
+  assert.match(html,/>B01<\/text>/);
+  assert.match(html,/Binolar ro‘yxati/);
+  assert.match(html,/ID A&amp;B/);
+  assert.match(html,/&lt;img src=x&gt;/);
+  assert.doesNotMatch(html,/<img/);
+  assert.match(html,/<td>50<\/td><td>3<\/td><td>10,5<\/td>\s*<td>150<\/td>/);
+  assert.doesNotMatch(report(project,{...plan,items:[]}),/Binolar ro‘yxati/);
+});
+
+test('An engine edit updates the exported native dimensions, name and storeys together', () => {
+  require('../src/engine.js');
+  const spec = {id:'custom-7',name:'Bog‘ uyi',x:40,y:12,width:12,depth:7,angle:27,floors:2,levelHeight:3.15};
+  const p = {...project,type:'road',pathWidth:2,greenTarget:30,cad:{0:[spec]}};
+  for (const width of [12,17]) {
+    spec.width=width;
+    const model=JeyaEngine.preview(p,0);
+    const dimensions=entities(dxf(p,model),'BLDG_DIM');
+    assert.deepEqual(dimensions.map(tags=>Number(valuesOf(tags,42)[0])),[width,7]);
+    assert.deepEqual(valuesOf(dimensions[0],1000),['custom-7','Bog\\U+2018 uyi']);
+    assert.deepEqual(valuesOf(dimensions[0],1070),['2']);
+    assert.deepEqual(valuesOf(dimensions[0],1040),['6.3']);
+    assert.ok(report(p,model).includes('<td>'+width*7*2+'</td>'));
+  }
+});
