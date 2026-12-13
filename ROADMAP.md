@@ -11,8 +11,14 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 
 ## II. Professional CAD va BIM
 
-- [ ] GP va AR uchun parametrik tahrirlash, obyektlarning saqlanadigan identifikatorlari, bog‘lanishlari va tahrirlar farqi.
-- [ ] DXF va IFC fayllarini eksport qilish, mustaqil CAD/BIM dasturida qayta ochish, birliklar, koordinatalar va geometriyani asl model bilan tekshirish. DWG uchun mos konvertor va litsenziya.
+- [x] **GP va AR**. Bino tashqi o‘lchami, joylashuvi, burilishi va qavatlarini tahrirlash. A3 bosh reja, qavat rejasi, fasad va kesim.
+- [x] **Versiyalar**. Har variantning bino tahrirlari, saqlanadigan model va bino identifikatorlari, farqlar, JSON v2 va tasdiqning yangilanishi.
+- [x] **CAD almashinuvi**. O‘lchamlar va qatlamli DXF. ezdxf bilan koordinata, birlik, siljish va belgi nazorati.
+- [x] **BIM elementlari**. IFC4 qavatlari, shartli devor va plitalar, elementlar ko‘rinishi, GLB, IFC bilan bog‘langan hajmlar jadvali.
+- [x] **Topshiriq chegaralari**. Manba va band bilan kiritiladigan besh parametr, chetlanishlarni solishtirish va hisobot.
+- [ ] Binoning erkin konturi, ichki devorlar, xonalar, eshik-derazalar, zinapoya, tom va qavatlar bo‘yicha mustaqil tahrirlar.
+- [ ] Tahrirlanadigan yo‘l va yo‘lak o‘qlari, kirish va tutashuv nuqtalarini yangi bino holatiga moslash.
+- [ ] Haqiqiy loyihalar bilan Chrome va Edge sinovlari. DXF va IFC fayllarini mustaqil CAD/BIM dasturida qayta ochish, birliklar, koordinatalar va geometriyani asl model bilan tekshirish. DWG uchun mos konvertor va litsenziya.
 - [ ] Norm modulida manba, band, tahrir, kuchga kirgan sana, qo‘llanish sohasi va hisob algoritmini saqlash. Mutaxassis tasdig‘isiz muvofiqlik xulosasini bermaslik.
 
 ## III. Muhandislik bo‘limlari
