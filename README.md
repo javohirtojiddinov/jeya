@@ -2,11 +2,28 @@
 
 JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
-**II bosqich · CAD / BIM va parametrik arxitektura.** Natijalar eskiz darajasida. Qurilish uchun ishchi hujjatlar, konstruktiv hisob va mutaxassis tekshiruvi zarur.
+**III bosqich · Karkas va muhandislik tarmoqlari.** Temir-beton karkasni joylashtiring, armatura sxemasini ko‘ring va qavatlar bo‘yicha tarmoqlarni chizing. Dastur eskiz hamda elementlar joylashuvini tekshirishga mo‘ljallangan. Ishchi loyiha uchun alohida muhandislik hisoblari va mutaxassis tasdig‘i zarur.
 
-[Oflayn dastur va «Chinor» namunasini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Architecture.zip). ZIP arxivini oching va **JEYA-Architecture.html** faylini ishga tushiring. **Chinor** jildida JSON loyihasi, DXF, IFC4, GLB, BIM jadvali va uchta A3 varaq bor. Ularni birga ko‘rish yoki chop etish uchun **13_Chinor_A3.html** faylini oching.
+[Oflayn dastur va «Chinor» namunasini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Engineering.zip). ZIP arxivini oching. **JEYA-Engineering.html** faylini ishga tushirib, yuqoridagi loyiha nomi orqali **Karkas namunasi** ni tanlang. **Chinor** jildida JSON loyihasi, SVG chizmalar, DXF, IFC4, GLB, ikkita CSV jadval, hisobot va besh varaqli **17_Chinor_A3.pdf** bor.
 
-![Chinor hovlisi · Birinchi qavatning tomsiz 3D ko‘rinishi](examples/chinor-ar.png)
+![Chinor · Ikki qavatli karkas va birinchi qavatdagi tarmoqlar](examples/chinor-engineering.png)
+
+## Muhandislik muharriri
+
+Tanlangan binoda **Muhandislik** tugmasini bosing. Tor ekranda tugma **KR** deb ko‘rsatiladi. **Reja**, **Qavat** va **3D** rejimlarida bino, karkas, armatura va tarmoqlar qatlamlarini alohida yoqish mumkin. Mavjud loyihaga misol qo‘shmasdan ishlash uchun loyiha nomidan **Karkas namunasi** ni oching yoki [chinor-engineering.json](examples/chinor-engineering.json) faylini yuklang.
+
+1. **Karkas** oynasida X va Y uchun 2–12 tadan o‘q koordinatasini metrda, o‘sish tartibida va bo‘sh joy bilan ajratib kiriting. Masofalar binoning mahalliy chap yuqori burchagidan o‘lchanadi. X o‘ngga, Y pastga ortadi. Barcha qavatlarda to‘r va kesimlar bir xil. Kesim o‘lchamlarini millimetrda kiriting.
+2. **Armatura** bo‘limida bo‘ylama sterjen va xomut diametri, eng katta qadam va beton himoya qatlamini millimetrda sozlang. Har bir kesimda to‘rtta bo‘ylama sterjen bor. Xomut uzunligi o‘q bo‘yicha to‘g‘ri to‘rtburchak perimetridan olinadi. Po‘lat massasi uchun 7 850 kg/m³ qabul qilingan. Ankerlash, ilgaklar, bukish uchun tuzatmalar, ulash va chiqindi hisobga olinmagan.
+3. **Tarmoqlar** bo‘limida qavatni tanlang. **+** orqali suv, oqova suv, isitish, elektr yoki ventilyatsiya yo‘nalishini yarating. **Rejada chizish** orqali nuqtalarni belgilang va **Tugatish** tugmasini bosing. Yoki X Y Z ni metrda, har bir nuqtani yangi qatorda yozing. Har kesmada bitta koordinata o‘zgaradi. Tik kesma uchun X va Y ni saqlab, qavat tagidan o‘lchanadigan Z ni o‘zgartiring. Kvadrat gabarit millimetrda beriladi. Uzunlik markaziy chiziq bo‘yicha hisoblanadi.
+4. **Statika** uchun rigelni tanlang. Jami tekis chiziqli yukni kN/m da kiriting. O‘z og‘irligi avtomatik qo‘shilmaydi. Slayder kesimdagi ko‘ndalang kuch va eguvchi momentni ko‘rsatadi. Model bitta rigelga tegishli. Sof oraliq L, tayanchlar ustun yuzalarida deb olinadi. Har bir reaksiya qL/2, eng katta moment qL²/8. [Nazariy misol, University of Nairobi, 59-bet](https://civil.uonbi.ac.ke/sites/default/files/cae/engineering/civil/Notes%20BQS-BCM-BLE%20110%202012.pdf#page=59).
+5. **Nazorat** ro‘yxatidagi yozuvni bosib tegishli qavatni oching. Karkas, tarmoq, eshik, deraza va zinaga oid tekshirilgan kesishuvlar konturga sig‘magan elementlardan alohida ko‘rsatiladi. Barcha konstruksiya, tarmoq o‘tish joylari va foydalanish uchun zarur bo‘shliqlarni mutaxassis tekshirishi lozim.
+6. **KR · A3** tanlangan qavat varag‘ini, **CSV** bino bo‘yicha jadvalni chiqaradi. **Saqlash** loyiha versiyasini yaratadi. Agar **CAD / BIM** ichida ishlayotgan bo‘lsangiz, **CAD ga o‘tkazish** ni, keyin **Saqlash** ni bosing. **Eksport → JEYA · JSON** orqali tahrirlanadigan nusxa oling.
+
+### «Chinor» loyihasini tekshirish
+
+Ikki qavatning har birida 11 ta ustun va 15 ta rigel bor. X4 / Y1 nuqtasi L shaklidagi binoning kesib olingan burchagiga tushgani uchun shu yerda ikkala qavatda ham ustun chizilmaydi. **Nazorat** ro‘yxatida ikkita yozuv chiqadi. Ustun va rigellarning model bo‘yicha jami hajmi **21,271 m³**, armaturaning shartli massasi **1 642,57 kg**. Besh tarmoq birinchi qavatda joylashgan. Ularning markaziy chiziqlari jami **62,31 m**.
+
+Bu qiymatlar sxema geometriyasidan olingan. Dastur kesim yoki sterjen tanlamaydi. To‘liq karkas tahlili, tugun bikrligi, yuklar kombinatsiyasi, seysmik ta’sir, mustahkamlik, egilish, oqova nishabi, gidravlika va elektr quvvati bo‘yicha hisoblar bajarilmaydi. Natijalarni qurilish, material xaridi yoki me’yoriy muvofiqlik xulosasi uchun ishlatmang.
 
 ## Manba kodidan ishga tushirish
 
@@ -20,6 +37,8 @@ JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja varia
 Loyiha nomi orqali saqlangan loyihalar, soat belgisi orqali oxirgi 40 ta holat ochiladi. 3D oynada tortish kamerani aylantiradi. Shift bilan tortish ko‘rinishni suradi. Chizg‘ich yer tekisligidagi masofani ko‘rsatadi.
 
 ## Arxitektura muharriri
+
+![Chinor hovlisi · Birinchi qavatning tomsiz 3D ko‘rinishi](examples/chinor-ar.png)
 
 **Chinor hovlisi** — 30 × 40 m shartli uchastkadagi ikki qavatli uy. Oldin boshqa loyihada ishlagan bo‘lsangiz, yuqoridagi loyiha nomini bosing va **Uy namunasi** tugmasini tanlang. Namuna alohida loyiha sifatida ochiladi. Uni [chinor-ar.json](examples/chinor-ar.json) faylidan ham yuklash mumkin.
 
@@ -96,17 +115,18 @@ Bir fayl 32 MB gacha. Matnli geometriya chegarasi 6 MB. Loyiha o‘lchamlari 5�
 
 | Eksport | Tarkibi |
 | --- | --- |
+| KR · A3 SVG va CSV | Qavat rejasi, armatura kesimlari, tarmoqlar uzunligi va karkas miqdorlari. Alohida CSV da bino bo‘yicha elementlar va ogohlantirishlar. |
 | GP va AR · A3 SVG | Bosh reja hamda tanlangan bino va qavat rejasi, fasadi, kesimi va balandlik belgilari. AR uchun bino tomonlari 0,4 m dan katta bo‘lishi kerak. |
-| DXF | Mahalliy metrlarda qatlamlar, bino belgilari, XDATA va DIMENSION o‘lchamlari. Birinchi qavat uchun `AR_01_*` qatlamlari ochiq. Yuqori qavatlarni (`AR_02_*` va hokazo), `AR_ROOF` va `AR_FOUNDATION` qatlamlarini alohida yoqing. Qayta import faqat hudud chegarasini oladi. |
-| IFC4 | Yer, bino, qavatlar, devorlar va plitalar. Parametrik modelda xonalar (IfcSpace), eshik, deraza, ularning o‘rinlari, zina, tom va tanlangan poydevor saqlanadi. Oddiy binoga qobiq sig‘masa, IfcBuildingElementProxy ishlatiladi. |
+| DXF | Mahalliy metrlarda qatlamlar, bino belgilari, XDATA va DIMENSION o‘lchamlari. Birinchi qavat uchun `AR_01_*` qatlamlari ochiq. Yuqori qavatlarni (`AR_02_*` va hokazo), `AR_ROOF` va `AR_FOUNDATION` qatlamlarini alohida yoqing. Karkas va armatura uchun `KR_01_*`, tarmoqlar uchun `MEP_01_*` qatlamlarini qavatga qarab yoqing. Qayta import faqat hudud chegarasini oladi. |
+| IFC4 | Yer, bino, qavatlar, devorlar va plitalar. Parametrik modelda xonalar (IfcSpace), eshik, deraza, ularning o‘rinlari, zina, tom va tanlangan poydevor saqlanadi. Ustun va rigellar IfcColumn, IfcBeam sifatida, tarmoq kesmalari IfcBuildingElementProxy sifatida beriladi. Oddiy binoga qobiq sig‘masa, IfcBuildingElementProxy ishlatiladi. |
 | BIM · CSV | Har elementning qavati, turi, belgisi, IFC GlobalId, o‘lchamlari va hajmi. Soddalashtirilgan obyektning tashqi hajmi material sarfini bildirmaydi. |
-| GLB | Bino va arxitektura elementlarining 3D geometriyasi. Bino tugunlarida IFC identifikatori va parametrlar saqlanadi. |
+| GLB | Arxitektura, karkas va tarmoq gabaritlarining 3D geometriyasi. Bino tugunlarida IFC identifikatori va parametrlar saqlanadi. |
 | Hisobot, CSV, PNG va JPG | A3 HTML hisobot, taxminiy xarajat jadvali va joriy ko‘rinish. PDF uchun **Chop etish / PDF** ni tanlang. Masshtabni saqlash uchun A3 gorizontal, 100%, hoshiyasiz chop eting. |
 | GeoJSON, JEYA JSON | Geografik eksport WGS 84 koordinatalari mavjud bo‘lganda ochiladi. JEYA JSON barcha variantlardagi bino tahrirlarini saqlaydi. |
 
 Modelda tashqi devor 200 mm, har bir xona ichkarisidagi devor 100 mm, qavat tagidagi plita 180 mm deb olingan. Tutash xonalarda har ikki xonaning devori bor. IFC4 dagi xona maydoni tashqi o‘lchamlar bo‘yicha beriladi. BIM jadvalida devor hajmidan eshik va derazalar, plitadan zina o‘rni ayriladi. Tom va zinapoya yaxlit hajm sifatida hisoblanadi. Material sarfi uchun qatlamlar va konstruktiv yechimlar alohida hisoblanishi kerak.
 
-DXF, IFC4 va GLB mahalliy koordinatalardan foydalanadi. Geodezik bog‘lash uchun nazorat nuqtalari kerak.
+IFC4 va GLB da armatura ma’lumotlari ustun va rigelga bog‘langan. Alohida sterjen va xomutlar chiziqlarini DXF yoki muharrirda ko‘ring. DXF, IFC4 va GLB mahalliy koordinatalardan foydalanadi. Geodezik bog‘lash uchun nazorat nuqtalari kerak.
 
 ## Hisoblash chegaralari
 
@@ -117,7 +137,7 @@ DXF, IFC4 va GLB mahalliy koordinatalardan foydalanadi. Geodezik bog‘lash uchu
 
 ## Saqlash
 
-Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. JSON v3 fayli yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini va cheklovlarni saqlaydi. Eski v1 va v2 nusxalar ham o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
+Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Muhandislik tahrirlari bor loyihalar JSON v4, qolganlari v3 shaklida eksport qilinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v4 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
 
 ## Ishlab chiquvchilar uchun
 
@@ -148,6 +168,6 @@ node checks/architecture.cjs
 
 O‘rnatilgan Chrome uchun JEYA_BROWSER o‘zgaruvchisini chrome qiymatiga, bitta faylli nusxani tekshirish uchun JEYA_SINGLE ni 1 ga sozlang.
 
-Avtomatik sinovlar geometriya, import va eksport, CAD tahrirlari, parametrik arxitektura, tasdiq, tarix, IFC identifikatorlari, element hajmlari va cheklovlarni qamrab oladi. DXF uchun ezdxf tekshiruvi alohida bajariladi. Haqiqiy obyekt, AutoCAD, Revit va mustaqil IFC tekshiruvchisida qabul sinovlari ochiq qolmoqda.
+Avtomatik sinovlar geometriya, import va eksport, CAD tahrirlari, parametrik arxitektura, karkas, armatura, statika, tarmoqlar, kesishuvlar, tasdiq, tarix, IFC identifikatorlari, element hajmlari va cheklovlarni qamrab oladi. DXF uchun ezdxf tekshiruvi alohida bajariladi. Haqiqiy obyekt, AutoCAD, Revit va mustaqil IFC tekshiruvchisida qabul sinovlari ochiq qolmoqda.
 
 [Keyingi bosqichlar](ROADMAP.md) · [Lucide belgilarining litsenziyasi](LUCIDE-LICENSE.txt)

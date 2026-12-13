@@ -30,6 +30,15 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 
 ## III. Muhandislik bo‘limlari
 
+- [x] Binoning umumiy o‘qlar to‘rida ustun va rigellarni qavatlar bo‘yicha joylashtirish, konturga sig‘magan elementlarni qayd qilish.
+- [x] To‘rt sterjenli armatura sxemasi, xomut, himoya qatlami, beton hajmi hamda po‘latning geometrik uzunligi va shartli massasi.
+- [x] Suv, oqova suv, isitish, elektr va ventilyatsiya uchun qavatga bog‘langan ortogonal tarmoqlar. Rejada chizish, balandliklarni tahrirlash, gabaritlar va kesishuvlarni ko‘rish.
+- [x] Bitta ikki tayanchli rigel va tekis yuk uchun reaksiya, ko‘ndalang kuch va eguvchi moment diagrammalari.
+- [x] KR · A3, CSV, DXF, IFC4, GLB va JEYA JSON v4 orqali muhandislik modelini saqlash va almashish.
+- [ ] Butun karkas uchun materiallar, tugun bikrligi, tayanchlar, yuk holatlari, kombinatsiyalar va seysmik tahlil. Natijalarni mustaqil etalon bilan tekshirish.
+- [ ] Elementlar bo‘yicha mustahkamlik va egilish tekshiruvi, armatura tanlash, ankerlash, ulash, bukish va sterjenlar spetsifikatsiyasi.
+- [ ] Tarmoqlarni jihozlarga ulash, qavatlararo o‘tishlar va teshiklar, oqova nishabi, gidravlik va elektr hisoblari, IFC tizimlari va ulanish nuqtalari.
+
 - [ ] KR, KJ, KM, OV, VK, NVK, EL, ES, SS, landshaft va yo‘llar bo‘yicha mustaqil hisob modullari. Har bir kirish qiymatining manbasi va o‘lchov birligini belgilash.
 - [ ] Estimate uchun tasdiqlangan resurs narxlari va ish hajmlari, Control uchun geometriya kesishuvlari hamda eskirgan hisoblarni aniqlash.
 - [ ] Smart Review uchun etalon masalalar, o‘zgarishlarga bog‘liq qayta hisoblash, chizmalararo tekshiruv va muhandis imzosi.
