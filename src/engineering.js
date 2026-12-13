@@ -3,10 +3,14 @@
 (() => {
   'use strict';
   function checkShape(e){
-    if(e===null||typeof e!=='object'||Array.isArray(e)||Object.keys(e).length!==2||
+    if(e===null||typeof e!=='object'||Array.isArray(e)||Object.keys(e).length!==(Object.hasOwn(e,'analysis')?3:2)||
         !Object.hasOwn(e,'frame')||!Object.hasOwn(e,'routes')||!Array.isArray(e.routes)||
         (e.frame!==null&&(!e.frame||typeof e.frame!=='object'||Array.isArray(e.frame))))
       throw Error('Karkas va tarmoqlar ma’lumotlari noto‘g‘ri.');
+    if(Object.hasOwn(e,'analysis')){
+      if(!e.frame||!globalThis.JeyaAnalysis)throw Error('Hisob uchun karkas va hisob moduli kerak.');
+      JeyaAnalysis.validate(e.analysis);
+    }
   }
   function validate(b){
     checkShape(b.arch.engineering);
@@ -46,6 +50,16 @@
           (key==='load'?' kN/m':['xs','ys','cw','cd','bw','bh'].includes(key)?' m':' mm'));
       }
     }
+    if(JSON.stringify(a?.analysis)!==JSON.stringify(b?.analysis)){
+      const x=a?.analysis,y=b?.analysis;
+      if(!x||!y)notes.push(y?'Karkas hisobi parametrlari qo‘shildi':'Karkas hisobi parametrlari olib tashlandi');
+      else{
+        const names={E:'E',nu:'ν',density:'Hajmiy og‘irlik',dead:'Doimiy yuk',live:'Vaqtinchalik yuk',
+          psi:'ψ',cx:'Cs X',cy:'Cs Y',k:'k',fcd:'fcd',fyd:'fyd',minRatio:'Armatura ulushi',gap:'Sof masofa'};
+        for(const [k,label] of Object.entries(names))if(x[k]!==y[k])notes.push(label+' · '+x[k]+' → '+y[k]);
+        if(JSON.stringify(x.combos)!==JSON.stringify(y.combos))notes.push('Yuk kombinatsiyalari o‘zgardi');
+      }
+    }
     const byId=e=>new Map((e?.routes||[]).map(r=>[r.id,r]));
     const before=byId(a),after=byId(b);
     for(const id of new Set([...before.keys(),...after.keys()])){
@@ -78,7 +92,17 @@
     return {get value(){return draft.value},get spec(){return get()},get dirty(){return draft.dirty},
       get undoable(){return draft.undoable},get redoable(){return draft.redoable},
       undo:draft.undo,redo:draft.redo,setRoute,
-      setFrame(frame){edit(e=>{e.frame=structuredClone(frame)})},
+      setFrame(frame){edit(e=>{e.frame=structuredClone(frame);if(!frame)delete e.analysis})},
+      setAnalysis(params,applyBars=false){
+        // Never accept saved or caller-provided design results. Re-evaluate
+        // against the current geometry before changing any bar diameters.
+        const r=applyBars?JeyaAnalysis.run(draft.value,params):null;
+        if(r&&!r.canApply)throw Error('Armaturani o‘tkazish uchun barcha guruhlarga mos diametr va to‘liq yuklar kerak.');
+        edit(e=>{
+          e.analysis=structuredClone(params);
+          if(r)Object.assign(e.frame,r.suggestion);
+        });
+      },
       removeRoute(id){edit(e=>{e.routes=e.routes.filter(r=>r.id!==id)})},
       initialize(example){
         if(draft.value.arch.engineering)return;
