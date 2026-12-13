@@ -11,7 +11,7 @@
     .replace(/\d{18,}/g, ' ')
     .replace(/\s+/g, ' ').trim();
   const numeric = value => Number(value.replace(/\s/g, ''));
-  const usd = /^(?:usd|dollar|\$)/;
+  const foreignCurrency = /^\s*(?:usd|dollar|eur|yevro|euro|rubl|rub|[$€₽])/;
   const unitScale = unit => /^(mlrd|mill?iard|mld)$/.test(unit) ? 1e9
     : /^(mln|mill?ion)$/.test(unit) ? 1e6 : unit === 'ming' ? 1000 : 1;
   const towns = ('Qibray|Ohangaron|Chirchiq|Angren|Olmaliq|Bekobod|Yangiyo‘l|Nurafshon|'
@@ -28,8 +28,66 @@
     ['park', /\b(?:park|ekopark|bog\b|bogi|xiyobon|sayilgoh|skver|landshaft)/],
     ['road', /\b(?:avtomobil yoli|yol\b|yoli\b|trassa|magistral|infratuzilma|kocha\b)/]
   ];
+  // A delta is not an absolute target. Ask for the final value instead of
+  // replacing a saved budget, unit rate, green share or dimension with a delta.
+  function relativeChange(t) {
+    return /\d/.test(t) && (/\b(?:oshir|kopaytir|kamaytir|pasaytir|qosh|ayir|kengaytir|qisqartir|uzaytir)\w*\b/.test(t)
+      || /\b(?:qoshimcha|yana|ortiq|kamroq|koproq)\s+\d/.test(t))
+      && !/(?:gacha|deb belgila|miqdorida belgila)\b/.test(t);
+  }
+  // Combine descending scales ("1 mlrd 250 mln") before assigning a value.
+  // Strip actual unit-price labels from the geometry text so "1 ga 800 million"
+  // does not also shrink an existing site to a one-hectare square.
+  function prices(t, patch) {
+    const values = new Map(), masks = [];
+    const parts = [...t.matchAll(/(\d{1,3}(?: \d{3}){1,5}(?!\d)|\d+(?:\.\d+)?)\s*(mlrd|mld|mill?iard|mln|mill?ion|ming)?\s*(som|uzs)?/g)];
+    for (let i = 0; i < parts.length; i++) {
+      const match = parts[i], [, number, scale, currency] = match;
+      const before = t.slice(Math.max(0, match.index - 48), match.index);
+      let end = match.index + match[0].length;
+      let factor = unitScale(scale || ''), sum = numeric(number) * factor;
+      while (factor > 1 && !parts[i][3] && i + 1 < parts.length) {
+        const next = parts[i+1], nextFactor = unitScale(next[2] || '');
+        const gap = t.slice(end, next.index).trim();
+        if ((!next[2] && !next[3]) || nextFactor >= factor || !['', 'va', '+'].includes(gap)) break;
+        factor = nextFactor;
+        sum += numeric(next[1]) * factor;
+        end = next.index + next[0].length;
+        i++;
+      }
+      const after = t.slice(end, end+48);
+      const prefix = before.match(/(?:^|[^a-z\d.])(?:(\d+(?:\.\d+)?)\s*)?(ga|gektar|ha|m²)(?:ga|ning)?\s*(?:uchun|narxi|qiymati)?\s*[:=\-]?\s*$/);
+      const unit = prefix && (!prefix[1] || Number(prefix[1]) === 1) ? prefix[2] : null;
+      const suffix = after.match(/^ *(?:\/|har bir)\s*(?:1\s*)?(m²|ga|gektar|ha)/);
+      const basis = unit ?? suffix?.[1];
+      const isRate = basis || /\b(?:tarif|stavka|birlik narxi|bazaviy narx)\w*\s*[:=-]?\s*$/.test(before);
+      const isBudget = /\b(?:budjet|byudjet|limit|mablag)\w*\s*[:=-]?\s*$/.test(before);
+      if (!scale && !currency && !isBudget && !isRate) continue;
+      if (!scale && !currency && !suffix && /^\s*(?:ga\b|m²|m\b|metr|gektar|sotix|%|foiz|qavat|etaj|ta\b|dona|tup|daraxt|kochat|x\d|×|yil|[/-]\d)/.test(after)) continue;
+      if (unit) masks.push([match.index - prefix[0].trimStart().length,match.index]);
+      if (suffix) masks.push([end,end+suffix[0].length]);
+      if (foreignCurrency.test(after) || /(?:[$€₽]|usd|eur|rub)\s*$/.test(before)) continue;
+      const key = isRate ? 'rate' : 'budget';
+      const value = sum / (basis && basis !== 'm²' ? 10000 : 1);
+      // Competing numbers without a unique total cannot set the project price.
+      values.set(key, values.has(key) && values.get(key) !== value ? null : value);
+    }
+    for (const [key, value] of values) if (value !== null) patch[key] = value;
+    let result = '', pos = 0;
+    for (const [start, end] of masks) {
+      result += t.slice(pos, start) + ' ';
+      pos = end;
+    }
+    return result + t.slice(pos);
+  }
   function parse(brief) {
-    const t = clean(brief), patch = {};
+    const patch = {};
+    const source = clean(brief)
+      .replace(/\b(?:\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})\b/g, ' ')
+      .replace(/\b(?:19|20)\d{2}\s*[-–—]\s*(?:19|20)\d{2}\b/g, ' ')
+      .replace(/\b(?:19|20)\d{2}\s*-?\s*yil\w*/g, ' ');
+    if (relativeChange(source)) return patch;
+    const t = prices(source, patch);
     const set = (key, value) => {
       if (value != null && Number.isFinite(numeric(value))) patch[key] = numeric(value);
     };
@@ -41,7 +99,9 @@
       set('depth', pair[2]);
     } else {
       // The perimeter is unknown when the user supplied area alone.
-      const area = t.match(/(\d{1,3}(?: \d{3}){1,4}|\d+(?:\.\d+)?)\s*(ga\b|gektar|sotix|sotih|sotka|m²|ha\b)(?!\s*(?:uchun|narx|qiymat|oshir|kamaytir|ozgartir|=|[:/-]|\d[\d ]{0,17}(?:mln|mlrd|ming|som|uzs)))/);
+      // A green-zone quantity is part of the site, not its total area.
+      const parcel = t.replace(/\b(?:yashil|kokalam\w*)\s*(?:hudud|maydon|zona|qism|joy)\w*\s*[:=–—-]?\s*[\d .]{1,20}(?:m²|ga\b|gektar|sotix|ha\b)/g, ' ');
+      const area = parcel.match(/(\d{1,3}(?: \d{3}){1,4}|\d+(?:\.\d+)?)\s*(ga\b|gektar|sotix|sotih|sotka|m²|ha\b)(?!\s*(?:narx|qiymat|oshir|kamaytir|ozgartir|=|[:/-]|yashil\s+(?:hudud|maydon|zona)))/);
       const site = t.replace(/\b(?:yolak\w*|yol\w*|trotuar\w*)\s+(?:eni|kengligi|uzunligi)/g, '');
       set('width', site.match(/\b(?:eni|kengligi)\s*[:=-]?\s*(\d+(?:\.\d+)?)/)?.[1]);
       set('depth', site.match(/\b(?:boyi|chuqurligi|uzunligi)\s*[:=-]?\s*(\d+(?:\.\d+)?)/)?.[1]);
@@ -63,22 +123,8 @@
     }
     set('pathWidth', t.match(/\b(?:yol\w*|trotuar\w*)\s*(?:eni\w*|kengligi\w*)?\s*[:=-]?\s*(\d+(?:\.\d+)?)\s*(?:m(?!²)|$|[,;])/)?.[1]
       ?? t.match(/(\d+(?:\.\d+)?)\s*(?:m|metr)(?:li|lik)?\s+(?:yolak|trotuar|yol\b)/)?.[1]);
-    set('greenTarget', t.match(/(?:yashil|kokalam|yashillik)\w*[^0-9,;]{0,28}(\d+(?:\.\d+)?)\s*(?:%|foiz)/)?.[1]
+    set('greenTarget', t.match(/\b(?:yashil(?:lik)?|kokalam\w*)(?:ni|ning)?\s*(?:(?:hudud|maydon|zona|ulush|qism|joy)\w*\s*){0,2}(?:kamida\s*)?[:=–—-]?\s*(\d+(?:\.\d+)?)\s*(?:%|foiz)/)?.[1]
       ?? t.match(/(\d+(?:\.\d+)?)\s*(?:%|foiz)\s*(?:yashil|kokalam)/)?.[1]);
-    for (const match of t.matchAll(/(\d{1,3}(?: \d{3})+|\d+(?:\.\d+)?)\s*(mlrd|mld|milliard|miliard|mln|million|milion|ming)?\s*(som|uzs)?/g)) {
-      const [, number, scale, currency] = match;
-      const before = t.slice(Math.max(0, match.index - 35), match.index);
-      const after = t.slice(match.index + match[0].length);
-      const basis = before.match(/(?:^|[^\d.a-z])(?:1\s*)?(ga|gektar|ha|m²)(?:ga|ning)?\s*(?:uchun|narxi|qiymati)?\s*[:=\-]?\s*$/)?.[1]
-        ?? after.match(/^ *(?:\/|har bir)\s*(m²|ga|gektar|ha)/)?.[1];
-      const isRate = basis || /\b(?:tarif|stavka|birlik narxi)\w*\s*[:=-]?\s*$/.test(before);
-      const isBudget = /\b(?:budjet|byudjet|limit|mablag)\w*\s*[:=-]?\s*$/.test(before);
-      if (!scale && !currency && !isBudget && !isRate) continue;
-      if (usd.test(after) || before.endsWith('$') || (!scale && !currency &&
-        /^(?:ga\b|m²|m\b|metr|gektar|sotix|%|foiz|qavat|etaj|ta\b|dona|x\d|×)/.test(after))) continue;
-      const sum = numeric(number) * unitScale(scale || '');
-      patch[isRate ? 'rate' : 'budget'] = sum / (basis && basis !== 'm²' ? 10000 : 1);
-    }
     return patch;
   }
 
@@ -190,9 +236,13 @@
     const compare = /solishtir|taqqos|farq|qiyos/.test(t);
     const edit = /\b(?:qil|ozgartir|yangila|kamaytir|oshir|belgila|kirit|tanla|almashtir|otkaz)(?:ing|ng)?\b/.test(t);
     const question = /[?]|\b(?:qancha|necha|agar|qaysi|nima|qanday|bolsa|boladi|mumkin)/.test(t);
+    if (relativeChange(t)) {
+      return respond('Qiymat o‘zgarmadi. Yakuniy qiymatni yozing, masalan «Budjet 1 mlrd 250 mln so‘m» yoki «Yashil hudud 65%».');
+    }
     const patch = parse(t);
     // A bare project noun in a question is context, not a type change.
     if (patch.type === p.type || (/^(?:yol|yoli)\s+(?:eni|keng)/.test(t) && patch.pathWidth != null)) delete patch.type;
+    if (patch.location === p.location) delete patch.location;
     if (!compare && (!question || edit) && Object.keys(patch).length) {
       if (p.boundary?.length && (patch.width != null || patch.depth != null)) {
         return respond('Import qilingan chegara saqlandi. O‘lchamni o‘zgartirish uchun avval qo‘lda kiritish rejimiga o‘ting.');

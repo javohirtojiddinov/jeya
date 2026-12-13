@@ -35,6 +35,49 @@ test('Areas and unit rates are separate, inferred shapes carry a flag', () => {
   assert.deepEqual(parse('2,4 milliard so‘m'), {budget:2400000000});
 });
 
+test('Unit prices do not create a new site or displace an imported boundary', () => {
+  const imported = {...project,boundary:[[0,0],[100,0],[100,100],[0,100]]};
+  for (const text of ['1 ga 800 million','1 ga 800 000 000','1 gektar 0,8 mlrd so‘m',
+    '1 m² narxi 80 ming so‘m','80 000 so‘m / 1 m²','800 mln so‘m/ga','1 га 800 миллион сўм']) {
+    assert.deepEqual(parse(text),{rate:80000},text);
+    assert.deepEqual(ask(text,imported,plans,0).patch,{rate:80000},text);
+  }
+  assert.deepEqual(parse('3 ga 2 mlrd so‘m'),{areaOnly:true,width:Math.sqrt(30000),depth:Math.sqrt(30000),budget:2e9});
+  assert.equal(parse('1 ga 200 tup daraxt').rate,undefined);
+});
+
+test('Compound amounts are added once, conflicting prices do not overwrite one another', () => {
+  assert.deepEqual(parse('Budjet 1 milliard va 250 million, 1m² narxi 75 ming so‘m'),{budget:1250000000,rate:75000});
+  assert.deepEqual(parse('2 mlrd 500 mln 30 ming 200 so‘m'),{budget:2500030200});
+  assert.deepEqual(parse('1 ga uchun 1 mlrd 250 mln so‘m'),{rate:125000});
+  assert.deepEqual(parse('Budjet 300 mln yoki 500 mln so‘m'),{});
+  assert.deepEqual(parse('Budjet 3 mln USD'),{});
+  assert.deepEqual(chat('Budjetni 1 mlrd 250 mln so‘m qil').patch,{budget:1250000000});
+});
+
+test('Relative edits require a final target and leave the stored project untouched', () => {
+  for (const text of ['Budjetni 800 million so‘mga oshir','Budjetni 10% ga kamaytir',
+    'Yo‘lakni 2 m ga kengaytir','Yashil hududni 5% ga oshir','Tarifga 5000 so‘m qo‘sh']) {
+    assert.deepEqual(parse(text),{},text);
+    assert.equal(chat(text).patch,undefined,text);
+    assert.match(chat(text).reply,/Yakuniy qiymatni/,text);
+  }
+  assert.deepEqual(chat('Budjetni 150 mln so‘mgacha oshir').patch,{budget:150000000});
+  assert.equal(project.budget,120000000);
+});
+
+test('Dates and green subareas are not dimensions or budgets', () => {
+  assert.deepEqual(parse('Budjet 14.12.2026'),{});
+  assert.deepEqual(parse('Budjet 2026–2030'),{});
+  assert.deepEqual(parse('Budjet 2026-yil 2 mlrd 100 mln so‘m'),{budget:2100000000});
+  assert.deepEqual(parse('Yashil loyiha uchun budjet 40%'),{});
+  assert.deepEqual(parse('Yashil hudud ulushi kamida 52%'),{greenTarget:52});
+  assert.equal(chat('Yashil maydon 2000 m²').patch,undefined);
+  assert.equal(chat('2000 m² yashil maydon').patch,undefined);
+  assert.equal(chat('Qibrayda yashil hudud qancha?').patch,undefined);
+  assert.deepEqual(parse('Yashil zona 500 m², jami 2 ga'),{width:Math.sqrt(20000),depth:Math.sqrt(20000),areaOnly:true});
+});
+
 test('Offline intent model routes Uzbek queries and falls back on unknown text', () => {
   for (const [query, expected] of [
     ['Тавсия беринг', 'recommend'], ['Xarajat qancha?', 'cost'], ['камчиликлар', 'check'],
@@ -59,7 +102,7 @@ test('Review respects targets and excludes malformed layouts', () => {
 
 test('Chat offers reversible changes but never approves or replaces GIS geometry', () => {
   assert.deepEqual(chat('Yo‘lak enini 3 m qil').patch, {pathWidth:3});
-  assert.deepEqual(chat('Yashil hududni 72% ga oshir').patch, {greenTarget:72});
+  assert.deepEqual(chat('Yashil hududni 72% gacha oshir').patch, {greenTarget:72});
   assert.equal(chat('Qavatlar soni 103').patch, undefined);
   assert.equal(chat('Konsepsiyani tasdiqla').patch, undefined);
   assert.equal(chat('Agar 3 ga bo‘lsa?').patch, undefined);
