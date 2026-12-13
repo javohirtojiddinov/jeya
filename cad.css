@@ -66,7 +66,11 @@ dialog.cad-work[open]{display:grid;grid-template-rows:64px minmax(0,1fr) 30px}
 .bim-data summary{cursor:pointer;display:flex;align-items:center;gap:7px;color:var(--accent);font-weight:600}
 .bim-data summary::after{margin-left:auto;content:'+'}.bim-data[open] summary::after{content:'−'}
 .bim-data select{margin:11px 0 4px}
-.bim-data section div{display:grid;grid-template-columns:1fr auto;gap:4px;border-bottom:1px solid var(--edge);padding:8px 0;overflow-wrap:anywhere}
+.bim-view svg{display:block;width:100%;margin:5px 0 7px}
+.bim-view g[data-piece]{cursor:pointer}.bim-view g[data-piece]:hover{filter:brightness(1.22)}
+.bim-size{padding:6px 0;text-align:center;color:var(--accent);font-weight:600}
+.bim-data section button[aria-pressed=true]{background:var(--glow);color:var(--accent)}
+.bim-data section button{width:100%;text-align:left;font-size:12px;white-space:normal;display:grid;grid-template-columns:1fr auto;gap:4px;border-bottom:1px solid var(--edge);padding:8px 0;overflow-wrap:anywhere}
 .bim-data code,.bim-data small{font-size:11px;color:var(--sub);line-height:1.5;user-select:text;grid-column:1/-1}
 .bim-data p{margin:10px 0 5px;line-height:1.6}
 .cad-empty h3{margin-top:13px}

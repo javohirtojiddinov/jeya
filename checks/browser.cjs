@@ -55,6 +55,8 @@ const fs=require('node:fs');
     await cad('redo');assert.equal(await floors.inputValue(),'3');
     await page.click('.bim-data summary');await page.selectOption('.bim-data select','3');
     assert.equal(await page.locator('.bim-data code').count(),5);
+    await page.click('.bim-data button[data-piece="2"]');
+    assert.match(await text('.bim-size'),/W2/);
     await cad('volume');await page.waitForSelector('.cad-foot span:text("3D")');await save('cad-3d');
     await cad('checks');await height.fill('1');await cad('apply');
     await page.waitForSelector('#cad-limits .fail');

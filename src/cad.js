@@ -156,21 +156,43 @@
         '<div class="cad-readout"><span>Bitta qavat</span><b>'+fmt(obj.width*obj.depth)+' m²</b></div>'+
         '<div class="cad-readout"><span>Jami maydon</span><b>'+fmt(obj.width*obj.depth*obj.floors)+' m²</b></div>'+reset;
       one('.bim-data').ontoggle=e=>{
-        if(!e.target.open)return;
+        if(!e.target.open||!e.target.isConnected)return;
+        if(one('form[data-modified]')){
+          e.target.open=false;
+          if(flush())one('.bim-data').open=true;
+          return;
+        }
         const rows=JeyaModel.quantities(revision.project,{...revision.plan,items:[obj]});
         const group=one('.bim-data div');
         const proxy=rows[0].kind==='IfcBuildingElementProxy';
         const total=kind=>fmt(rows.filter(r=>r.kind===kind).reduce((s,r)=>s+r.volume,0),4)+' m³';
         group.innerHTML='<select aria-label="Qavat">'+Array.from({length:obj.floors},(_,i)=>
           '<option value="'+(i+1)+'">'+(i+1)+'-qavat · +'+num(i*obj.levelHeight)+' m</option>').join('')+
-          '</select><section></section><p>'+(proxy?'Tashqi hajm · '+total('IfcBuildingElementProxy'):
+          '</select><div class="bim-view"></div><div class="bim-size" aria-live="polite"></div><section></section><p>'+(proxy?'Tashqi hajm · '+total('IfcBuildingElementProxy'):
           'Bino bo‘yicha devorlar · '+total('IfcWall')+'<br>Plitalar · '+total('IfcSlab'))+'</p>'+
           '<small>Shartli model. Eshik va deraza o‘rinlari ayrilmagan. O‘zgarishdan so‘ng Qo‘llash tugmasini bosing.</small>';
         const select=group.querySelector('select');
         select.onchange=()=>{
-          group.querySelector('section').innerHTML=rows.filter(r=>r.storey===+select.value).map(r=>
-            '<div><b>'+esc(r.tag)+' · '+(r.kind==='IfcWall'?'Devor':r.kind==='IfcSlab'?'Plita':'Hajm')+'</b>'+
-            '<span>'+fmt(r.volume,4)+' m³</span><code>'+esc(r.guid)+'</code></div>').join('');
+          const level=+select.value;
+          const parts=JeyaModel.assembly(revision.project,{...revision.plan,items:[obj]},obj.id,level);
+          const items=rows.filter(r=>r.storey===level);
+          const diagram=group.querySelector('.bim-view');
+          const table=group.querySelector('section');
+          table.innerHTML=items.map((r,i)=>
+            '<button type="button" data-piece="'+i+'"><b>'+esc(r.tag)+' · '+(r.kind==='IfcWall'?'Devor':r.kind==='IfcSlab'?'Plita':'Hajm')+'</b>'+
+            '<span>'+fmt(r.volume,4)+' m³</span><code>'+esc(r.guid)+'</code></button>').join('');
+          function highlight(i){
+            const r=items[i];
+            diagram.innerHTML=JeyaAssembly.svg(parts,r.guid);
+            group.querySelector('.bim-size').textContent=proxy?'Faqat tashqi hajm':
+              r.tag.split('-').at(-1)+' · '+[r.length,r.width,r.height].map(n=>num(n)).join(' × ')+' m';
+            for(const el of table.children)el.setAttribute('aria-pressed',String(+el.dataset.piece===i));
+          }
+          diagram.onclick=table.onclick=ev=>{
+            const part=ev.target.closest('[data-piece]');
+            if(part)highlight(+part.dataset.piece);
+          };
+          highlight(0);
         };
         select.onchange();
       };

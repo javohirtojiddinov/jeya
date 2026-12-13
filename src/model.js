@@ -129,6 +129,18 @@
     }
     return rows;
   }
+  // Unrotated, local plan axes. Keep floor inspection independent of the
+  // visual spacing used in an exploded drawing and of any site rotation.
+  function assembly(project,plan,id,storey) {
+    const {items,idFor}=prepare(project,plan), f=items.find(o=>o.kind==='building'&&o.id===id);
+    if(!f||!Number.isInteger(storey)||storey<1||storey>f.floors)bad();
+    if(f.proxy)return [];
+    return storeyParts(f).map(part=>{
+      const [x,y,z]=part.position, turn=part.position[4]===1;
+      const dx=turn?part.width:part.length, dy=turn?part.length:part.width;
+      return {...measure(f,storey,part,idFor),origin:[x-dx/2,-y-dy/2,z],size:[dx,dy,part.height]};
+    });
+  }
   function ifc(project, plan) {
     const {boundary,items,idFor} = prepare(project,plan);
     const data = [];
@@ -391,5 +403,5 @@
     for (const c of chunks) { bytes.set(c,offset); offset+=c.length; }
     return bytes;
   }
-  globalThis.JeyaModel=Object.freeze({ifc,glb,quantities});
+  globalThis.JeyaModel=Object.freeze({ifc,glb,quantities,assembly});
 })();

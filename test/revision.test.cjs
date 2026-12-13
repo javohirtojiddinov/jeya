@@ -145,3 +145,25 @@ test('BIM CSV lists actual IFC IDs, protects text cells, separates proxy volumes
   const proxy=JeyaExport.quantities(s.project,s.plan);
   assert.ok(proxy.includes('Tashqi hajm')&&!proxy.includes('IfcSlab'));
 });
+test('Exploded drawing uses actual IFC extents in local axes and highlights each storey part',()=>{
+  require('../src/assembly.js');
+  const p={...JeyaStore.empty('house'),name:'Uy',width:30,depth:40};
+  const s=create(p,1);
+  s.update({...JeyaEngine.parameters(s.selection),width:14,depth:10,angle:12,levelHeight:3.3});
+  const pieces=JeyaModel.assembly(s.project,s.plan,s.selection.id,2);
+  const schedule=JeyaModel.quantities(s.project,s.plan).filter(r=>r.storey===2);
+  assert.equal(pieces.length,5);
+  assert.deepEqual(pieces.map(p=>p.guid),schedule.map(p=>p.guid));
+  const images=new Set();
+  for(const p of pieces){
+    const [x,y,z]=p.origin,[dx,dy,dz]=p.size;
+    assert.ok(Math.min(x,y,z)>-1e-8&&x+dx<=14.00001&&y+dy<=10.00001&&z+dz<=3.30001);
+    near(dx*dy*dz,p.volume);
+    const svg=JeyaAssembly.svg(pieces,p.guid);
+    assert.equal(svg.match(/data-piece=/g).length,5);
+    assert.doesNotMatch(svg,/Infinity|NaN/);
+    images.add(svg);
+  }
+  assert.equal(images.size,5);
+  assert.throws(()=>JeyaModel.assembly(s.project,s.plan,s.selection.id,3));
+});
