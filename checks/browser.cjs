@@ -23,6 +23,9 @@ const fs=require('node:fs');
   try{
     await page.goto(pathToFileURL(path.resolve(__dirname,process.env.JEYA_SINGLE?'../JEYA-Project.html':'../index.html')).href);
     await page.waitForSelector('#variants canvas');await page.waitForTimeout(180);
+    await click('projects');
+    await page.locator('button[data-do="open"]').filter({hasText:'Chinor bog‘i'}).click();
+    await page.waitForSelector('#variants canvas');
     await save('home');
     await click('compare');await save('compare');
     await page.locator('.compare [data-i="1"]').click();

@@ -175,6 +175,15 @@
         else c.drawImage(canopy((i*43+Math.floor(points[0][0]))%20),x-R*1.09,y-R*1.09,2.18*R,2.18*R);
         hits.push({item,center:[x,y],radius:R});
       }else{
+        if(item.arch&&globalThis.JeyaAxono){
+          const project=(p,elevation)=>{
+            const [x,y]=JeyaArch.world(item,p);
+            return [...screen([x,y],elevation),(v*x+u*y)*z+elevation*k];
+          };
+          const view=JeyaAxono.render(c,item,project,w,h,dpr,{mode:'all',moving:mini});
+          hits.push({item,pts,pick:view.pick});
+          continue;
+        }
         const roof=at(points,height),faces=[];
         if(!flat)for(let j=0;j<pts.length;j++){
           const d=(j+1)%pts.length;
@@ -234,7 +243,7 @@
       }
     }
     hits.reverse();
-    return {inverse,screen,center,step,pixels:step*s,hit:pos=>hits.find(o=>o.center?Math.hypot(o.center[0]-pos[0],o.center[1]-pos[1])<=o.radius:JeyaEngine.inside(pos,o.pts))?.item};
+    return {inverse,screen,center,step,pixels:step*s,hit:pos=>hits.find(o=>o.pick?o.pick(pos):o.center?Math.hypot(o.center[0]-pos[0],o.center[1]-pos[1])<=o.radius:JeyaEngine.inside(pos,o.pts))?.item};
   }
   globalThis.JeyaScene={draw};
 })();

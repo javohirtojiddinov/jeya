@@ -24,22 +24,29 @@
     d.querySelector('[data-cad=accept]').onclick=()=>{d.close();accept()};
     d.showModal();
   }
-  function sheet(project,plan,selected){
+  function sheet(project,plan,selected,floor=1){
     const list=buildings(plan);
     if(!list.length)throw Error('Variantda bino mavjud emas.');
     const d=popup('cad-sheet','Arxitektura varag‘i');
     d.innerHTML='<div class="cad-bar"><b>AR · A3</b><select aria-label="Chizma uchun bino">'+list.map((b,i)=>
       '<option value="'+i+'" '+(b.id===selected?'selected':'')+'>'+tag(i)+' · '+esc(b.name)+'</option>').join('')+'</select>'+
-      btn('print','Printer','Chop etish / PDF','PDF','secondary')+btn('svg','Download','SVG olish','SVG','primary')+btn('exit','X','Yopish')+
+      '<select class="ar-level" aria-label="Chizma qavati"></select>'+btn('print','Printer','Chop etish / PDF','PDF','secondary')+btn('svg','Download','SVG olish','SVG','primary')+btn('exit','X','Yopish')+
       '</div><div class="paper"></div>';
     const select=d.querySelector('select'),paper=d.querySelector('.paper');
+    const levels=d.querySelector('.ar-level');
+    function setLevels(f){
+      const obj=list[+select.value];
+      levels.hidden=!obj.arch;
+      levels.innerHTML=Array.from({length:obj.arch?obj.floors:1},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'-qavat</option>').join('');
+      levels.value=String(Math.min(+f,levels.options.length));
+    }
     let svg='';
     function paint(){
       const obj=list[+select.value];
-      svg=JeyaSheets.svg(project,plan,obj);
+      svg=JeyaSheets.svg(project,plan,obj,+levels.value);
       paper.innerHTML=svg.replace(/^<\?xml[^>]*>\s*/,'');
     }
-    select.onchange=()=>{
+    levels.onchange=()=>{
       svg='';paper.replaceChildren();
       try{paint()}catch(err){paper.textContent=err.message}
       for(const el of d.querySelectorAll('[data-cad=print],[data-cad=svg]'))el.disabled=!svg;
@@ -48,11 +55,11 @@
     d.querySelector('[data-cad=svg]').onclick=()=>{
       const a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));
-      a.download='JEYA_AR_'+('ABC'[plan.index])+'_'+tag(+select.value)+'.svg';a.click();
+      a.download='JEYA_AR_'+('ABC'[plan.index])+'_'+tag(+select.value)+(levels.hidden?'':'_Q'+levels.value)+'.svg';a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),10000);
     };
     d.querySelector('[data-cad=print]').onclick=()=>window.print();
-    select.onchange();d.showModal();
+    select.onchange=()=>{setLevels(1);levels.onchange()};setLevels(floor);levels.onchange();d.showModal();
   }
   function open(project,index,preferredId,onSave){
     const revision=create(project,index,preferredId);
@@ -148,13 +155,13 @@
       }
       const field=k=>'<label>'+fields[k]+'<input type="number" step="'+(k==='floors'?'1':'any')+
         '" data-param="'+k+'" value="'+Number(obj[k].toFixed(6))+'" required></label>';
-      pane.innerHTML=picker+'<details class="bim-data"><summary>'+icon('Boxes')+'BIM elementlari</summary><div></div></details><form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
+      pane.innerHTML=picker+btn('architect','Building2','Arxitektura muharriri','Arxitektura','ar-launch')+'<details class="bim-data"><summary>'+icon('Boxes')+'BIM elementlari</summary><div></div></details><form id="cad-form"><label>Bino nomi<input data-param="name" value="'+esc(obj.name)+'" maxlength="70" required></label>'+
         '<div class="cad-fields">'+['width','depth','x','y','angle','floors','levelHeight'].map(field).join('')+
         '<label>Jami balandlik<output>'+num(obj.height)+' m</output></label></div>'+
         '<div class="cad-action">'+btn('rotate','RotateCw','90° burish','90°','secondary')+
         '<button type="submit" class="secondary" data-cad="apply">'+icon('Check')+'Qo‘llash</button></div></form>'+
-        '<div class="cad-readout"><span>Bitta qavat</span><b>'+fmt(obj.width*obj.depth)+' m²</b></div>'+
-        '<div class="cad-readout"><span>Jami maydon</span><b>'+fmt(obj.width*obj.depth*obj.floors)+' m²</b></div>'+reset;
+        '<div class="cad-readout"><span>Bitta qavat</span><b>'+fmt(JeyaEngine.area(obj.points))+' m²</b></div>'+
+        '<div class="cad-readout"><span>Jami maydon</span><b>'+fmt(JeyaEngine.area(obj.points)*obj.floors)+' m²</b></div>'+reset;
       one('.bim-data').ontoggle=e=>{
         if(!e.target.open||!e.target.isConnected)return;
         if(one('form[data-modified]')){
@@ -164,6 +171,13 @@
         }
         const rows=JeyaModel.quantities(revision.project,{...revision.plan,items:[obj]});
         const group=one('.bim-data div');
+        if(obj.arch){
+          group.innerHTML='<select aria-label="Qavat">'+Array.from({length:obj.floors},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+'-qavat</option>').join('')+'</select><section class="ar-bim"></section><small>Element hajmlari shartli. To‘liq jadval Eksport → BIM · CSV bo‘limida.</small>';
+          const pick=group.querySelector('select');
+          pick.onchange=()=>group.querySelector('section').innerHTML=rows.filter(r=>r.storey===+pick.value).map(r=>
+            '<div><strong>'+esc(r.kind)+'</strong> · '+fmt(r.volume,4)+' m³<code>'+esc(r.guid)+'</code></div>').join('');
+          pick.onchange();return;
+        }
         const proxy=rows[0].kind==='IfcBuildingElementProxy';
         const total=kind=>fmt(rows.filter(r=>r.kind===kind).reduce((s,r)=>s+r.volume,0),4)+' m³';
         group.innerHTML='<select aria-label="Qavat">'+Array.from({length:obj.floors},(_,i)=>
@@ -206,7 +220,7 @@
       form.oninput=()=>{
         one('.bim-data').open=false;pending(form);
         const read=k=>one('[data-param="'+k+'"]').valueAsNumber;
-        const total=read('floors')*read('levelHeight');
+        const total=read('floors')*read('levelHeight')+(obj.arch?.roof.rise||0);
         one('output').textContent=Number.isFinite(total)?num(total)+' m':'—';
       };
     }
@@ -293,6 +307,11 @@
           cam.zoom=Math.max(.25,Math.min(500,.58*Math.min(canvas.clientWidth,canvas.clientHeight)/
             (Math.hypot(obj.width,obj.depth)*JeyaDraft.frame(canvas.clientWidth,canvas.clientHeight,project,cam).base)));
           redraw();break;
+        case 'architect':
+          if(obj)JeyaArchitect.open(revision.project,index,obj,spec=>{
+            revision.update(spec);sync();notify('Arxitektura yangilandi. Loyihaga yozish uchun Saqlashni bosing.');
+          },true);
+          break;
         case 'sheet':sheet({...revision.project,approved:!revision.dirty&&project.approved},revision.plan,obj?.id);break;
         case 'fit':fit();break;
         case 'out':zoom(.8);break;

@@ -177,7 +177,7 @@ function editor(isNew=false,upload=false){
     '<label>Texnik topshiriq<textarea name="brief" rows="4" maxlength="8000" placeholder="Masalan, Qibrayda 3 ga park. Yo‘lak eni 2,5 m, budjet 2,4 mlrd so‘m."></textarea></label>'+
     btn('parse','Matndan parametrlarni olish','Sparkles','secondary')+'<p class="note" id="parsed" aria-live="polite"></p>'+
     title('02 · Fayllar')+
-    '<label id="drop">'+svg('FileUp',21)+'<b>Faylni tanlang yoki bu yerga tashlang</b><small>KML, KMZ, GeoJSON, DXF, TXT, PDF, JPG, PNG<br>DWG, IFC, SHP · faqat sarlavha</small>'+
+    '<label id="drop">'+svg('FileUp',21)+'<b>Faylni tanlang yoki bu yerga tashlang</b><small>JEYA JSON, KML, KMZ, GeoJSON, DXF, TXT, PDF, JPG, PNG<br>DWG, IFC, SHP · faqat sarlavha</small>'+
     '<input id="file" type="file" accept=".txt,.geojson,.json,.kml,.kmz,.dxf,.jpg,.jpeg,.png,.pdf,.dwg,.ifc,.shp" multiple></label><div id="files"></div></div>'+
     '<div class="form-block">'+title('03 · O‘lchamlar va maqsad')+
     '<div id="origin"></div><div class="pair">'+Object.entries(fields).map(([k,v])=>field(k,v)).join('')+'</div>'+
@@ -344,7 +344,7 @@ function difference(i){
   const old=book.projects[book.active].history[i],before=JeyaEngine.preview(old.p,old.index);
   const diff=JeyaRevision.compare(before,plan);
   const pair=(label,a,b)=>stat(label,fmt(a,3)+' → '+fmt(b,3));
-  const labels={width:'Eni, m',depth:'Bo‘yi, m',x:'X, m',y:'Y, m',angle:'Burilish, °',floors:'Qavatlar',levelHeight:'Qavat balandligi, m',name:'Nomi'};
+  const labels={width:'Eni, m',depth:'Bo‘yi, m',x:'X, m',y:'Y, m',angle:'Burilish, °',floors:'Qavatlar',levelHeight:'Qavat balandligi, m',name:'Nomi',arch:'Arxitektura'};
   const value=v=>typeof v==='number'?fmt(v,4):esc(v);
   const comparable=old.index===index&&old.p.type===p.type;
   const limitsA=JeyaRules.validate(old.p.rules),limitsB=JeyaRules.validate(p.rules);
@@ -352,7 +352,7 @@ function difference(i){
   const limitsChanged=Object.keys(limitLabels).filter(k=>limitsA[k]!==limitsB[k]).map(k=>
     '<p>'+limitLabels[k]+' · '+value(limitsA[k]??'—')+' → '+value(limitsB[k]??'—')+'</p>').join('');
   const edits=diff.map(({before:a,after:b,fields})=>'<div class="diff-list"><b>'+esc((b||a).name)+
-    (a&&b?'':b?' · qo‘shildi':' · olib tashlandi')+'</b>'+fields.map(k=>'<p>'+labels[k]+' · '+value(a[k])+' → '+value(b[k])+'</p>').join('')+'</div>').join('');
+    (a&&b?'':b?' · qo‘shildi':' · olib tashlandi')+'</b>'+fields.map(k=>k==='arch'?JeyaDesign.changes(a.arch,b.arch).map(note=>'<p>'+esc(note)+'</p>').join(''):'<p>'+labels[k]+' · '+value(a[k])+' → '+value(b[k])+'</p>').join('')+'</div>').join('');
   show('Versiyalar farqi',note(date(old.at)+' · '+letters[old.index]+' variant → Joriy '+letters[index]+' variant')+
     pair('Qurilish izi, m²',before.builtArea,plan.builtArea)+pair('Qavatlar maydoni, m²',before.floorArea,plan.floorArea)+
     pair('Yashil ulush, %',before.greenPercent,plan.greenPercent)+pair('Daraxtlar',before.treeCount,plan.treeCount)+
@@ -360,6 +360,19 @@ function difference(i){
     (limitsChanged?'<div class="diff-list"><b>Cheklovlar</b>'+limitsChanged+'</div>':'')+
     (comparable?(edits||note('Bino parametrlari bir xil.')):note('Turli variantlar uchun umumiy ko‘rsatkichlar solishtirildi.'))+
     '<div class="modal-bottom">'+btn('history','Tarix','History','secondary')+btn('restore','Tiklash','RotateCw','primary','data-i="'+i+'"')+'</div>');
+}
+function architect(){
+  const item=picked?.kind==='building'?picked:JeyaRevision.buildings(plan)[0];
+  if(!item){cad();return}
+  close();activePanel(false);
+  JeyaArchitect.open(p,index,item,spec=>{
+    const revision=JeyaRevision.create(p,index,item.id);
+    revision.update(spec);
+    const next=revision.project;
+    next.cadType=next.type;
+    commit(next,index,'Arxitektura · '+letters[index]+' · '+spec.name,{retainView:true});
+    tab='summary';messages=[];renderSide();
+  });
 }
 function cad(){
   const id=picked?.kind==='building'?picked.id:undefined;
@@ -372,7 +385,7 @@ function cad(){
 }
 function projects(){
   show('Loyihalar',book.projects.map(({history},i)=>{const {at,p}=history.at(-1);return btn('open','<div><b>'+esc(p.name)+'</b><p>'+date(at)+' · '+esc(types[p.type])+'</p></div>'+svg(book.active===i?'Check':'ChevronRight'),'FolderOpen','file-item','data-i="'+i+'"')}).join('')+
-    '<div class="modal-bottom">'+btn('new','Yangi loyiha','Plus','primary')+'</div>');
+    '<div class="modal-bottom">'+btn('demo','Uy namunasi','Building2','secondary')+btn('new','Yangi loyiha','Plus','primary')+'</div>');
 }
 const formats={
   svg:['FileImage','SVG · A3','Tahrirlanadigan bosh reja','image/svg+xml'],
@@ -382,10 +395,10 @@ const formats={
   csv:['FileSpreadsheet','CSV','Dastlabki qiymat jadvali','text/csv'],
   png:['Camera','PNG','Joriy ko‘rinish','image/png'],
   jpg:['Image','JPG','Joriy ko‘rinish','image/jpeg'],
-  ifc:['Building2','IFC4','Qavatlar, tashqi devor va plitalar','application/x-step'],
+  ifc:['Building2','IFC4','Bino, xonalar va BIM elementlari','application/x-step'],
   glb:['Boxes','GLB','3D konseptual model','model/gltf-binary'],
   geojson:['Map','GeoJSON','Geografik koordinatalar','application/geo+json'],
-  json:['FileJson','JEYA · JSON','Parametrlar va mahalliy chegara','application/json']
+  json:['FileJson','JEYA · JSON','Barcha tahrirlar va chegara','application/json']
 };
 function exportList(){
   show('Eksport',note(esc(p.name)+' · '+letters[index]+' variant · '+(p.approved?'Tanlangan konsepsiya':'Tasdiqlanmagan eskiz'))+
@@ -417,15 +430,15 @@ function download(k){
   const project={...p,warnings:audit.issues.map(i=>i.detail)};
   if(p.site?.crs==='LOCAL')project.warnings.push('Masshtab rasmdan olindi. Chegarani geodezik o‘lchov bilan tekshiring.');
   if(p.exampleRate)project.warnings.push('Namunaviy bazaviy narx ishlatilgan.');
-  const data=k==='json'?JSON.stringify({jeyaVersion:2,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
+  const data=k==='json'?JSON.stringify({jeyaVersion:3,index,project:{...p,approved:false,approvedAt:undefined,files:[],sourceId:undefined}},null,2):
     (['ifc','glb'].includes(k)?JeyaModel:JeyaExport)[k](project,plan);
   deliver(new Blob([data],{type}),k==='report'?'html':k==='quantities'?'BIM.csv':k);
 }
 async function loadSnapshot(file){
-  if(file.size>2000000)return false;
+  if(file.size>32000000)throw Error('JSON fayli 32 MB dan katta.');
   let raw;
   try{raw=JSON.parse(await file.text())}catch{return false}
-  if(![1,2].includes(raw?.jeyaVersion))return false;
+  if(![1,2,3].includes(raw?.jeyaVersion))return false;
   const x=raw.project,d=JeyaStore.empty();
   if(!x||typeof x!=='object')throw Error('Loyiha ma’lumoti topilmadi.');
   if(typeof x.modelId==='string'&&/^[A-Za-z0-9_-]{1,80}$/.test(x.modelId))d.modelId=x.modelId;
@@ -454,6 +467,7 @@ async function loadSnapshot(file){
 }
 const handlers={
   home:()=>{close();activePanel(false);tab='summary';renderSide()},
+  architect,demo:()=>{commit(JeyaDesign.demo(),1,'Uy namunasi',{newProject:true});architect()},
   projects,history:historyList,diff:b=>difference(+b.dataset.i),approve,prep,review,compare,cost:costs,layers,close,cad,
   sheet:()=>JeyaCad.sheet(p,plan,picked?.id),
   summary:()=>{tab='summary';renderSide()},chat:()=>{tab='chat';renderSide();$('#question').focus()},
@@ -488,6 +502,7 @@ const handlers={
     '<h3>3 · Qaror</h3>'+note('Variantlar va ogohlantirishlarni tekshiring. Konsepsiya tasdiqlangach, loyihaoldi ro‘yxati ochiladi. Har qanday yangi tahrir qayta tasdiqlanadi.')+
     '<h3>4 · Saqlash</h3>'+note('Loyihalar shu qurilma va brauzerda saqlanadi. JSON nusxa parametrlarni saqlaydi. Uni fayl sifatida qayta ochish mumkin. Brauzer ma’lumotlarini tozalash mahalliy tarixni ham o‘chiradi.')+
     '<h3>5 · CAD / BIM</h3>'+note('Binoni tanlang. Burchaklardan tortib o‘lchamni, doira orqali burilishni o‘zgartiring. Aniq qiymatlarni panelda kiriting. Cheklovlar barcha variantlarga qo‘llanadi. AR · A3 tugmasi chizmani ochadi. Saqlash yangi versiya yaratadi.')+
+    '<h3>6 · Arxitektura</h3>'+note('Binoni tanlang va Arxitekturani oching. Qavatlar turlicha tahrirlanadi. Kontur binoning barcha qavatlariga tegishli. Uy namunasini loyiha nomi ustiga bosib ochish mumkin.')+
     btn('new','Yangi loyiha','Plus','primary'))
 };
 function theme(light){
@@ -542,7 +557,7 @@ scene.onpointerup=scene.onpointercancel=scene.onlostpointercapture=e=>{
   if(!pointers.size)drag=null;
 };
 document.onkeydown=e=>{
-  if(modal.open||e.target.matches('textarea,input,select'))return;
+  if(document.querySelector('dialog[open]')||e.target.matches('textarea,input,select'))return;
   if(e.key==='Escape'){setMode('select');activePanel(false)}
   if(e.key==='0')fit();
   if(e.key==='+'||e.key==='=')zoom(1.18);
@@ -552,7 +567,7 @@ new ResizeObserver(()=>{invalidate();if(plans)previews()}).observe(scene);
 (async()=>{
   icons();try{theme(localStorage.getItem('jeya-theme')==='light')}catch{theme(false)}
   let ready=true;
-  try{book=await JeyaStore.open()}catch{book=JeyaStore.createBook();ready=false}
+  try{book=await JeyaStore.open()}catch{book=JeyaStore.starter();ready=false}
   setMode('select');render();
   if(ready)save();else $('#status').textContent='Saqlanmadi · JSON nusxa oling';
 })().catch(problem);
