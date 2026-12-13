@@ -81,10 +81,9 @@
           return `<g><circle id="${layer}-${i}" cx="${coord(x)}" cy="${coord(y)}" r="${radius}" fill="${shade}" fill-opacity=".88">${title}</circle><circle cx="${coord(x)}" cy="${coord(y)}" r="${coord(radius*0.12)}" fill="#275c46" stroke="none"/></g>`;
         }
         const shape = `<polygon id="${layer}-${i}" points="${points(item.points)}">${title}</polygon>`;
-        if (kind !== 'building' || !refs[i].box) return shape;
-        const {box,ring,tag} = refs[i];
-        const [x,y] = along(ring[0],vector(ring[0],ring[2]),.5);
-        const font = Math.min(16/scale, Math.min(box.w,box.h)/2.4);
+        if (kind !== 'building') return shape;
+        const {anchor:[x,y],tag,span} = refs[i];
+        const font = Math.min(16/scale,span/2.4);
         return shape + `<g stroke="none">${label(x,y+font*.35,tag,font,700,'#fff','middle')}</g>`;
       });
       return `<g id="${layer}" fill="${fill}" stroke="${stroke}" stroke-width="${0.82 / scale}">${shapes.join('')}</g>`;
@@ -174,13 +173,27 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     return {w,h,inner:Math.min(w,h) > 2*t + 1e-9
       ? [at(t,t),at(w-t,t),at(w-t,h-t),at(t,h-t)] : null};
   }
+  // A bounding box centre (or even a centroid) may lie in a courtyard notch.
+  // Use the same interior point as the editor and scale to the nearest edge.
+  function labelPosition(ring,box) {
+    if(box)return {anchor:along(ring[0],vector(ring[0],ring[2]),.5),span:Math.min(box.w,box.h)};
+    const anchor=globalThis.JeyaEngine?.anchor?.(ring)??ring.reduce((v,p)=>along(v,p,1/ring.length),[0,0]);
+    let span=Infinity;
+    for(const [index,a] of ring.entries()){
+      const delta=vector(a,ring[(index+1)%ring.length]);
+      const [u,v]=vector(a,anchor),[dx,dy]=delta;
+      const t=Math.max(0,Math.min(1,(u*dx+v*dy)/(dx*dx+dy*dy||1)));
+      span=Math.min(span,2*length(anchor,along(a,delta,t)));
+    }
+    return {span,anchor};
+  }
   function buildings(m) {
     return m.items.filter(item=>item.kind==='building').map((item,i)=>{
       let ring=item.points;
       if (ring.length > 3 && length(ring[0],ring.at(-1)) < 1e-10) ring=ring.slice(0,-1);
       if (ring.length < 3 || !(Math.abs(signedArea(ring))>0)) throw Error('Bino konturini tekshiring.');
-      const tag='B'+String(i+1).padStart(2,'0');
-      return {ring,tag,box:rect(ring),area:Math.abs(signedArea(ring)),
+      const tag='B'+String(i+1).padStart(2,'0'),box=rect(ring);
+      return {ring,tag,box,item,...labelPosition(ring,box),area:Math.abs(signedArea(ring)),
         id:plain(item.id) || tag, name:plain(item.name) || 'Bino',
         levels:item.floors == null ? null : num(item.floors),
         height:item.height == null ? null : num(item.height)};
@@ -212,6 +225,17 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     let handle = 256;
     const next = () => (handle++).toString(16).toUpperCase();
     const dims = [], list = buildings(m);
+    const advanced=list.filter(b=>b.item.arch);
+    const layerFor=(level,kind)=>'AR_'+String(level).padStart(2,'0')+'_'+kind;
+    if(advanced.length){
+      layers.push(['AR_ROOF',-30],['AR_FOUNDATION',-8]);
+      const count=Math.max(...advanced.map(b=>b.levels));
+      for(let floor=1;floor<=count;floor++){
+        for(const [kind,color] of Object.entries({WALL:7,ROOM:3,DOOR:30,WINDOW:4,STAIR:2,TEXT:7})){
+          layers.push([layerFor(floor,kind),floor===1?color:-color]);
+        }
+      }
+    }
     // True aligned measurements. Use the outer normal of each edge so either winding works.
     function measure(ring,box,building) {
       const layer = building ? 'BLDG_DIM' : 'SITE_DIM';
@@ -318,10 +342,57 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     }
     owner='5';
     put(0,'ENDSEC',0,'SECTION',2,'ENTITIES');
-    function poly(layer,pts) {
+    function poly(layer,pts,closed=true) {
       entity('LWPOLYLINE',layer,'AcDbPolyline');
-      put(90,pts.length,70,1);
+      put(90,pts.length,70,closed?1:0);
       for (const [x,y] of pts) put(10,point(x),20,point(h-y));
+    }
+    function architecture(b) {
+      const item=b.item,world=pt=>JeyaArch.world(item,pt);
+      function shape(layer,ring,id,closed=true){
+        poly(layer,ring.map(world),closed);link(b);put(1000,cadText(id));
+      }
+      for(const part of JeyaArch.build(item)){
+        const {kind,points,id,floor}=part;
+        if(kind==='slab')continue;
+        if(kind==='roof'||kind==='foundation'){shape('AR_'+kind.toUpperCase(),points,id);continue;}
+        if(kind==='wall'||kind==='partition'){
+          // Sill and lintel profiles coincide with an opening. Only pass full
+          // height sections to the wall layer so the aperture remains open.
+          if(Math.abs(part.height-(item.levelHeight-.18))<1e-8)
+            shape(layerFor(floor,'WALL'),points,id);
+          continue;
+        }
+        const layer=layerFor(floor,kind.toUpperCase());
+        shape(layer,points,id);
+        const [a,c,d,e]=points;
+        if(kind==='door'){
+          const axis=vector(a,c),normal=[-axis[1],axis[0]],swing=[e];
+          for(let i=0;i<=16;i++){
+            const angle=Math.PI*i/32;
+            swing.push(along(along(e,normal,Math.cos(angle)),axis,Math.sin(angle)));
+          }
+          shape(layer,swing,id,false);
+        }else if(kind==='window'){
+          shape(layer,[along(a,vector(a,e),.5),along(c,vector(c,d),.5)],id,false);
+        }
+      }
+      for(const [level,data] of Object.entries(item.arch.levels)){
+        const f=Number(level);
+        for(const r of data.rooms){
+          shape(layerFor(f,'ROOM'),JeyaArch.rectangle(r.x,r.y,r.width,r.depth),r.id);
+          const label=r.name+' / '+display(JeyaEngine.roomArea(item,f,r),2)+' m2';
+          const font=Math.min(.22,r.depth*.22,r.width/Math.max(1,label.length));
+          text(layerFor(f,'TEXT'),cad(world([r.x+r.width/2,r.y+r.depth/2])),label,font,upright(-item.angle));
+          link(b);put(1000,cadText(r.id));
+        }
+        for(const stair of data.stairs){
+          const opening=JeyaArch.rectangle(stair.x,stair.y,stair.width,stair.depth);
+          shape(layerFor(f+1,'STAIR'),opening,stair.id);
+          const x=stair.x+stair.width/2,y=stair.y+stair.depth*.13,s=Math.min(stair.width*.25,stair.depth*.12);
+          shape(layerFor(f,'STAIR'),[[x,stair.y+stair.depth*.87],[x,y],[x-s,y+s],[x,y],[x+s,y+s]],stair.id,false);
+        }
+      }
     }
     poly('BOUNDARY',boundary(p));
     let index=0;
@@ -336,9 +407,10 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
       if (item.kind !== 'building') continue;
       const b=list[index++];
       link(b);
-      if (b.box?.inner) { poly('WALL_INNER',b.box.inner); link(b); }
+      if(item.arch)architecture(b);
+      else if (b.box?.inner) { poly('WALL_INNER',b.box.inner); link(b); }
       const ring=b.ring.map(cad);
-      const center=ring.reduce((s,xy)=>along(s,xy,1/ring.length),[0,0]);
+      const center=cad(b.anchor);
       const lines=[b.tag+' / '+b.id, ...Array.from(b.name).reduce((rows,c)=>{
         if (Array.from(rows.at(-1)).length >= 17) rows.push('');
         rows[rows.length-1]+=c;
@@ -348,8 +420,8 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
       const [dx,dy]=vector(first,second);
       const angle=upright(Math.atan2(dy,dx)*180/Math.PI);
       const up=[-Math.sin(angle*Math.PI/180),Math.cos(angle*Math.PI/180)];
-      const font=Math.min(.7*size,Math.hypot(dx,dy)/Math.max(...lines.map(l=>l.length),1),
-        b.box ? Math.min(b.box.w,b.box.h)/(2*lines.length+1) : .6*size);
+      const font=Math.min(.7*size,(b.box?Math.hypot(dx,dy):b.span)/Math.max(...lines.map(l=>l.length),1),
+        b.span/(2*lines.length+1));
       lines.forEach((label,i)=>{
         text('BLDG_LABEL',along(center,up,((lines.length-1)/2-i)*font*1.65),label,font,angle);
         link(b);
@@ -365,8 +437,10 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
       link(dim.building);
     }
     text('NOTE',[0,-6*size],'JEYA PROJECT   /   DASTLABKI KONSEPSIYA   /   QURILISH UCHUN YAROQSIZ   /   METR',size,0,false);
-    if (list.some(b=>b.box?.inner)) text('NOTE',[0,-7.6*size],
+    if (list.some(b=>!b.item.arch&&b.box?.inner)) text('NOTE',[0,-7.6*size],
       'WALL_INNER   /   0.20 m shartli ichki kontur. Devor qalinligi tekshirilmagan.',size*.7,0,false);
+    if(advanced.length)text('NOTE',[0,-9*size],
+      'AR_01 = 1-qavat. Boshqa qavatlar, tom va poydevor qatlamlarini alohida yoqing. Eshik ochilishi shartli.',size*.7,0,false);
     put(0,'ENDSEC',0,'EOF');
     data[data.indexOf('SEED')] = handle.toString(16).toUpperCase();
     return data.join('\r\n') + '\r\n';
@@ -422,8 +496,10 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
     const headers=['Loyiha','Variant','Bino ID','Bino','Qavat','Element','Belgi','IFC GlobalId',
       'Uzunlik (m)','Eni (m)','Balandlik (m)','Hajm (m³)','Izoh'];
     const value=n=>n==null?'':+n.toFixed(9);
+    const detailed=new Set(m.items.filter(i=>i.kind==='building'&&i.arch).map(i=>i.id));
     const rows=JeyaModel.quantities(p,m).map(r=>[p.name,'ABC'[m.index],r.buildingId,r.buildingName,r.storey,
       r.kind,r.tag,r.guid,value(r.length),value(r.width),value(r.height),value(r.volume),
+      detailed.has(r.buildingId)?'Element hajmi model bo‘yicha. O‘lchamlar qamrov chegaralari. Qurilish uchun yaroqsiz.':
       r.kind==='IfcBuildingElementProxy'?'Tashqi hajm. Material miqdori hisoblanmagan.':
         'Shartli qobiq. Eshik va deraza o‘rinlari ayrilmagan. Qurilish uchun yaroqsiz.']);
     return '\uFEFF'+[headers,...rows].map(row=>row.map(cell).join(';')).join('\r\n')+'\r\n';
@@ -455,8 +531,30 @@ ${line(52,1106,1628,1106)}${label(52,1144,notice,18,500,muted)}${right(1144,'GP 
 <td>${value(b.levels==null ? null : b.area*b.levels)}</td></tr>`).join('')}</tbody>
 <tfoot><tr><th>Jami</th><th>${value(sum)}</th><th colspan="2"></th><th>${value(floorArea)}</th></tr></tfoot></table>
 <p><small>Qavatlar maydoni bino tashqi konturi bo‘yicha hisoblangan. Har bir qavatning maydoni bir xil deb olindi.</small></p>
-${rows.some(b=>b.box?.inner) ? '<p><small>DXF chizmasidagi 0,20 m ichki kontur shartli. Devor qalinligini konstruktor belgilaydi.</small></p>' : ''}
+${rows.some(b=>!b.item.arch&&b.box?.inner) ? '<p><small>DXF chizmasidagi 0,20 m ichki kontur shartli. Devor qalinligini konstruktor belgilaydi.</small></p>' : ''}
 </div>`;
+  }
+
+  function roomSchedule(m){
+    return buildings(m).filter(b=>b.item.arch).map(({item,tag})=>{
+      const {levels,roof,foundation}=item.arch;
+      const roofType={flat:'tekis',gable:'ikki nishabli',shed:'bir nishabli'}[roof.type];
+      const foot={none:'berilmagan',slab:'plita',strip:'tasma'}[foundation.type];
+      const rows=[];
+      for(const [level,{rooms,openings,stairs}] of Object.entries(levels)){
+        const count=(kind,id)=>openings.filter(o=>o.kind===kind&&o.roomId===id).length;
+        rows.push('<tr><th>'+level+'-qavat · tashqi devorlar</th><td>—</td><td>—</td><td>'+
+          count('door','')+'</td><td>'+count('window','')+'</td><td>'+(stairs[0]?.steps??'—')+'</td></tr>');
+        for(const [i,r] of rooms.entries())rows.push('<tr><td>'+(i+1)+' · '+esc(r.name)+'</td><td>'+
+          display(r.width,3)+' × '+display(r.depth,3)+'</td><td>'+display(JeyaEngine.roomArea(item,+level,r),2)+'</td><td>'+
+          count('door',r.id)+'</td><td>'+count('window',r.id)+'</td><td>—</td></tr>');
+      }
+      return '<h2>'+tag+' · '+esc(item.name)+'</h2><p>Tom — '+roofType+' ('+display(roof.rise,3)+
+        ' m). Poydevor — '+foot+(foundation.type==='none'?'':' ('+display(foundation.depth,3)+' m)')+'.</p>'+
+        (rows.length?'<table><thead><tr><th>Qavat va xona</th><th>Tashqi o‘lchami, m</th><th>Sof maydon, m²</th>'+
+        '<th>Eshiklar</th><th>Derazalar</th><th>Zina pog‘onalari</th></tr></thead><tbody>'+rows.join('')+
+        '</tbody></table><p><small>Sof xona maydonidan devor va pastki qavatdan chiqish teshigi ayrilgan. Har bir eshik va deraza o‘zi kiritilgan devorda sanaladi.</small></p>':'');
+    }).join('');
   }
 
   function limitSchedule(p,m) {
@@ -506,6 +604,7 @@ ${schedule(m)}
 ${(m.costLines || []).map(i => `<tr><td>${esc(i.name)}</td><td>${display(i.quantity,3)}</td><td>${esc(i.unit)}</td><td>${display(i.factor,5)}</td><td>${p.rate > 0 ? display(i.amount,0) : '—'}</td></tr>`).join('')}
 </tbody><tfoot><tr><th colspan="4">Taxminiy jami</th><th>${p.rate > 0 ? display(m.totalCost,0) : '—'}</th></tr></tfoot></table>
 </div></div>
+${roomSchedule(m)}
 ${limitSchedule(p,m)}
 <h2>Tekshiruv va cheklovlar</h2><p>${notice}</p>
 ${list.length ? '<ul>' + list.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : ''}

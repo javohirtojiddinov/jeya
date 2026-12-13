@@ -1,5 +1,5 @@
-/* JEYA Project — conceptual massing. World units are metres. The input uses
-   x east and y south. No elevations, foundations or surveyed CRS are inferred. */
+/* Conceptual IFC4, GLB and quantity schedules. Local metres, x east, y south.
+   Architecture uses the editor's solids, not a second set of inferred walls. */
 (() => {
   'use strict';
   const notice = 'Dastlabki konsepsiya. Balandliklar shartli. Qurilish uchun yaroqsiz.';
@@ -47,9 +47,10 @@
       if (item.kind !== 'building') return {...item,points};
       const floors = item.floors ?? project.floors ?? 1;
       if (!Number.isInteger(floors) || floors < 1 || floors > 100) bad();
-      const levelHeight=positive(item.levelHeight ?? (item.height == null ? 3.2 : item.height/floors));
-      const height=positive(item.height ?? floors*levelHeight);
-      if (Math.abs(height-floors*levelHeight)>1e-6) bad();
+      const rise=item.arch ? positive(item.arch.roof.rise) : 0;
+      const levelHeight=positive(item.levelHeight ?? (item.height == null ? 3.2 : (item.height-rise)/floors));
+      const height=positive(item.height ?? floors*levelHeight+rise);
+      if (Math.abs(height-floors*levelHeight-rise)>1e-6) bad();
       const id = String(item.id ?? 'legacy-'+(++next));
       if (used.has(id)) throw new Error('Bino identifikatori takrorlangan.');
       used.add(id);
@@ -58,7 +59,16 @@
         Math.min(rect.width,rect.depth)<=2*wall+1e-6 || levelHeight<=slab+1e-6 ?
         'O‘lchamlar shartli qobiq uchun kichik' : null;
       const footprintArea=points.reduce((s,a,i)=>s+cross(points[0],a,points[(i+1)%points.length]),0)/2;
-      return {...item,id,points,floors,levelHeight,height,rect,proxy,footprintArea};
+      const f={...item,id,points,floors,levelHeight,height,rect,proxy,footprintArea};
+      if (f.arch) {
+        f.angle=check(f.angle??0);
+        f.proxy=null;
+        f.components=JeyaArch.build(f);
+        const expected=JeyaArch.outline(f).map(p=>JeyaArch.world(f,p));
+        if(expected.length!==points.length || expected.some(([x,y],i)=>
+          !Number.isFinite(x+y)||Math.hypot(x-points[i][0],y-points[i][1])>1e-6))bad();
+      }
+      return f;
     });
     const modelId=String(project.modelId || project.id || project.name || 'JEYA');
     const variant=plan.index ?? 0;
@@ -119,10 +129,72 @@
       guid:idFor(kind.slice(3).toUpperCase(),...key),kind,tag:key.join('-'),
       length,width,height,volume:(part.area ?? length*width)*height};
   }
+  const classes = {
+    wall:'IfcWall', partition:'IfcWall', slab:'IfcSlab', window:'IfcWindow',
+    door:'IfcDoor', stair:'IfcStairFlight', roof:'IfcRoof', foundation:'IfcFooting'
+  };
+  const names = {
+    wall:'Tashqi devor',partition:'Ichki devor',slab:'Plita',window:'Deraza',
+    door:'Eshik',stair:'Zinapoya',roof:'Tom',foundation:'Poydevor'
+  };
+  const rectPoints=({x,y,width:w,depth:d})=>[[x,y],[x+w,y],[x+w,y+d],[x,y+d]];
+  function spaces(f,floor,idFor) {
+    return (f.arch.levels[floor]?.rooms||[]).map(r=>({
+      ...r,storey:floor,guid:idFor('SPACE',f.id,floor,r.id),grossArea:r.width*r.depth
+    }));
+  }
+  // A perforated wall, flight of stairs or slab around a shaft may comprise
+  // multiple non-overlapping prisms. Keep one GUID per logical product.
+  function architecture(f,idFor) {
+    const floors=Array.from({length:f.floors},()=>new Map());
+    for(const p of f.components) {
+      const role=p.kind;
+      const code=(role==='wall'||role==='partition')?p.hostId:
+        (role==='door'||role==='window')?p.openingId:role==='stair'?p.stairId:'';
+      if(code==null||!classes[role])bad();
+      const key=role+(code===''?'':'-'+code);
+      const level=floors[p.floor-1];
+      if(!level)bad();
+      if(!level.has(key))level.set(key,[]);
+      level.get(key).push(p);
+    }
+    return floors.map((groups,index)=>Array.from(groups,([key,parts])=>{
+      const first=parts[0],storey=index+1,role=first.kind;
+      const kind=classes[role],tag=[f.id,storey,key].join('-');
+      let minX=Infinity,minY=Infinity,minZ=Infinity,maxX=-Infinity,maxY=-Infinity,maxZ=-Infinity;
+      let minU=Infinity,maxU=-Infinity,minV=Infinity,maxV=-Infinity,volume=0;
+      const loop=first.roomId?rectPoints(f.arch.levels[storey].rooms.find(r=>r.id===first.roomId)):JeyaArch.outline(f);
+      const edge=first.edge;
+      let u=1,v=0;
+      if(Number.isInteger(edge)&&role!=='foundation') {
+        const [x,y]=loop[edge], [a,b]=loop[(edge+1)%loop.length];
+        const len=positive(Math.hypot(a-x,b-y));
+        u=(a-x)/len; v=(b-y)/len;
+      }
+      for(const p of parts) {
+        for(const [x,y] of p.points) {
+          minX=Math.min(x,minX); minY=Math.min(y,minY); maxX=Math.max(x,maxX); maxY=Math.max(y,maxY);
+          minU=Math.min(minU,u*x+v*y); maxU=Math.max(maxU,u*x+v*y);
+          minV=Math.min(minV,u*y-v*x); maxV=Math.max(maxV,u*y-v*x);
+        }
+        minZ=Math.min(minZ,p.z);maxZ=Math.max(maxZ,p.z+p.height);
+        if(!Number.isFinite(p.volume)||p.volume<=0)bad();
+        volume+=p.volume;
+      }
+      const guid=idFor(kind.slice(3).toUpperCase(),f.id,storey,key);
+      const row={buildingId:f.id,buildingName:f.name||'Bino',storey,kind,tag,guid,role,
+        length:maxU-minU,width:maxV-minV,height:maxZ-minZ,volume,pieceIds:parts.map(p=>p.id)};
+      return {row,key,parts,origin:[minX,minY,minZ-index*f.levelHeight],size:[maxX-minX,maxY-minY,maxZ-minZ]};
+    }));
+  }
   function quantities(project,plan) {
     const {items,idFor}=prepare(project,plan), rows=[];
     for (const f of items) {
       if (f.kind!=='building') continue;
+      if(f.arch) {
+        for(const level of architecture(f,idFor))for(const {row} of level)rows.push(row);
+        continue;
+      }
       const parts=storeyParts(f);
       for (let storey=1;storey<=f.floors;storey++)
         for (const part of parts) rows.push(measure(f,storey,part,idFor));
@@ -134,6 +206,7 @@
   function assembly(project,plan,id,storey) {
     const {items,idFor}=prepare(project,plan), f=items.find(o=>o.kind==='building'&&o.id===id);
     if(!f||!Number.isInteger(storey)||storey<1||storey>f.floors)bad();
+    if(f.arch)return architecture(f,idFor)[storey-1].map(({row,origin,size})=>({...row,origin,size}));
     if(f.proxy)return [];
     return storeyParts(f).map(part=>{
       const [x,y,z]=part.position, turn=part.position[4]===1;
@@ -141,6 +214,20 @@
       return {...measure(f,storey,part,idFor),origin:[x-dx/2,-y-dy/2,z],size:[dx,dy,part.height]};
     });
   }
+  // Construct a closed shell once for both glTF and IFC tessellation. Mapping
+  // the local positive ring to [x,-y,z] or [x,z,y] reverses the top winding.
+  function shell(p) {
+    const n=p.points.length,vertices=[],faces=[];
+    for(const [x,y] of p.points)vertices.push([x,y,p.z]);
+    p.points.forEach(([x,y],i)=>vertices.push([x,y,p.top?p.top[i]:p.z+p.height]));
+    for(const [a,b,c] of JeyaArch.triangles(p.points))faces.push([a,b,c],[a+n,c+n,b+n]);
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n;
+      faces.push([i,i+n,j+n],[i,j+n,j]);
+    }
+    return {vertices,faces};
+  }
+  const roofType={flat:'.FLAT_ROOF.',shed:'.SHED_ROOF.',gable:'.GABLE_ROOF.'};
   function ifc(project, plan) {
     const {boundary,items,idFor} = prepare(project,plan);
     const data = [];
@@ -167,7 +254,7 @@
     const label = project.name || 'JEYA Project';
     const job = entity('PROJECT',uid('PROJECT'),'$',quote(label),quote(notice),'$',quote(plan.name),"'Konsepsiya'",list([ctx]),units);
     const shape = (id,type,geometry) => entity('PRODUCTDEFINITIONSHAPE','$','$',list([
-      entity('SHAPEREPRESENTATION',ctx,quote(id),quote(type),list([geometry]))]));
+      entity('SHAPEREPRESENTATION',ctx,quote(id),quote(type),list([geometry].flat()))]));
     function outline(points,profile=false) {
       // IFC XY is east/north. Reverse winding to keep the profile CCW.
       const ids = points.slice().reverse().map(([x,y]) => profile ? point(x,-y) : point(x,-y,0));
@@ -191,6 +278,86 @@
     }
     const profile2D=entity('AXIS2PLACEMENT2D',point(0,0),'$');
     const box = (w,d) => entity('RECTANGLEPROFILEDEF','.AREA.','$',profile2D,real(w),real(d));
+    const styles=new Map();
+    function style(item,role) {
+      if(!styles.has(role)) {
+        const [name,...rgb]=palette[role];
+        const colour=entity('COLOURRGB','$',...rgb.map(real));
+        const shading=entity('SURFACESTYLESHADING',colour,role==='window'?'0.55':'0.');
+        styles.set(role,entity('SURFACESTYLE',quote(name),'.BOTH.',list([shading])));
+      }
+      entity('STYLEDITEM',item,list([styles.get(role)]),'$');
+      return item;
+    }
+    function sweep(p,baseZ) {
+      const profile=entity('ARBITRARYCLOSEDPROFILEDEF','.AREA.','$',outline(p.points,true));
+      return entity('EXTRUDEDAREASOLID',profile,axis(0,0,p.z-baseZ),up,real(p.height));
+    }
+    function tessellate(p,baseZ) {
+      const {vertices,faces}=shell(p);
+      const coords=vertices.map(([x,y,z])=>list([x,-y,z-baseZ].map(real)));
+      const points=entity('CARTESIANPOINTLIST3D',list(coords));
+      return entity('TRIANGULATEDFACESET',points,'$','.T.',list(faces.map(face=>list(face.map(i=>i+1)))),'$');
+    }
+    function writeLevel(f,groups,index,storey,level) {
+      const number=index+1, baseZ=index*f.levelHeight, hosts=new Map(), inserts=[], products=[];
+      let floorSlab;
+      for(const {row,parts,key} of groups){
+        const role=row.role,p=parts[0],tess=parts.some(q=>q.top);
+        const solids=parts.map(q=>style(tess?tessellate(q,baseZ):sweep(q,baseZ),role));
+        const body=shape('Body',tess?'Tessellation':'SweptSolid',solids);
+        let extra;
+        switch(role) {
+          case 'door':case 'window':
+            extra=[real(row.height),real(p.width),role==='door'?'.DOOR.':'.WINDOW.','.NOTDEFINED.','$'];break;
+          case 'stair': {
+            const stair=f.arch.levels[number].stairs.find(s=>s.id===p.stairId);
+            extra=[stair.steps,stair.steps,real(f.levelHeight/stair.steps),real(stair.depth/stair.steps),'.STRAIGHT.'];break;
+          }
+          case 'slab':extra=['.FLOOR.'];break;
+          case 'roof':extra=[roofType[f.arch.roof.type]];break;
+          case 'foundation':extra=[f.arch.foundation.type==='strip'?'.STRIP_FOOTING.':'.NOTDEFINED.'];break;
+          case 'partition':extra=['.PARTITIONING.'];break;
+          default:extra=['.NOTDEFINED.'];
+        }
+        const loc=local(level);
+        const obj=entity(row.kind.slice(3).toUpperCase(),quote(row.guid),'$',
+          quote(names[role]+' / '+number+' / '+key),'$',"'Konsepsiya'",loc,body,quote(row.tag),...extra);
+        products.push(obj);
+        const q=entity('QUANTITYVOLUME',"'ModelVolume'",'$','$',real(row.volume),'$');
+        const keys=['element',f.id,number,key];
+        relate(keys,obj,root('ELEMENTQUANTITY',keys,'JEYA_ModelQuantities','$',list([q])));
+        if(role==='partition'||role==='wall')hosts.set(p.hostId,{obj,loc});
+        if(role==='slab')floorSlab={obj,loc};
+        if(role==='door'||role==='window')inserts.push({obj,p,key});
+      }
+      // The wall or upper slab is already cut. A Reference representation
+      // records the opening without subtracting it twice.
+      function openingAt(host,p,key,filling){
+        if(!host)return;
+        const keys=[f.id,number,key];
+        const opening=root('OPENINGELEMENT',keys,'O‘rin / '+key,'$',local(host.loc),
+          shape('Reference','SweptSolid',sweep(p,baseZ)),quote(keys.join('-')+'-O'),'.OPENING.');
+        entity('RELVOIDSELEMENT',uid('void',...keys),'$','$','$',host.obj,opening);
+        if(filling)entity('RELFILLSELEMENT',uid('fill',...keys),'$','$','$',opening,filling);
+      }
+      for(const {obj,p,key} of inserts)openingAt(hosts.get(p.hostId),p,key,obj);
+      for(const stair of f.arch.levels[number-1]?.stairs||[]){
+        openingAt(floorSlab,{points:rectPoints(stair),height:slab,z:baseZ},'shaft-'+stair.id);
+      }
+      const rooms=spaces(f,number,idFor).map(r=>{
+        const key=['room',f.id,number,r.id];
+        // Gross footprint only. This space does not count as another solid
+        // in the material schedule or obscure the interior in the GLB.
+        const footprint=curves('FootPrint',[outline(rectPoints(r))]);
+        const room=entity('SPACE',quote(r.guid),'$',quote(r.name),'$','$',local(level,slab),
+          footprint,quote(r.name),'.ELEMENT.','.INTERNAL.','$');
+        areas(key,room,'Space',{GrossFloorArea:r.grossArea});
+        return room;
+      });
+      aggregate(['spaces',f.id,number],storey,rooms);
+      contain(['storey',f.id,number],storey,products);
+    }
     aggregate(['job'],job,[site]);
     const buildings = [], annotations = [], layers = new Map();
     for (const f of items) {
@@ -201,8 +368,9 @@
           ? entity('CIRCLE',axis(f.x,-f.y),real(f.radius)) : outline(f.points));
         continue;
       }
-      const [[x,y]]=f.points, title=f.name || 'Bino';
-      const {width:w,depth:d,ux,uy}=f.rect || {};
+      const [x,y]=f.arch?JeyaArch.world(f,[0,0]):f.points[0], title=f.name || 'Bino';
+      const {width:w,depth:d,ux,uy}=f.arch?
+        {width:f.width,depth:f.depth,ux:Math.cos(f.angle*Math.PI/180),uy:Math.sin(f.angle*Math.PI/180)}:f.rect || {};
       const placement = f.proxy ? placed(base,x,-y,0) : placed(base,x,-y,0,ux,-uy);
       const building = root('BUILDING',[f.id],title,'$',placement,'$','$','.ELEMENT.','$','$','$');
       buildings.push(building);
@@ -212,16 +380,20 @@
         prop('Floors','INTEGER',f.floors),
         prop('LevelHeight','LENGTHMEASURE',real(f.levelHeight)),
         prop('Height','LENGTHMEASURE',real(f.height)),
-        prop('Representation','LABEL',quote(f.proxy ? 'Proxy / '+f.proxy : 'Shartli qobiq'))
+        prop('Representation','LABEL',quote(f.arch?'Arxitektura':f.proxy ? 'Proxy / '+f.proxy : 'Shartli qobiq'))
       ];
-      if (f.rect) props.push(prop('Width','LENGTHMEASURE',real(w)),prop('Depth','LENGTHMEASURE',real(d)));
+      if (f.rect||f.arch) props.push(prop('Width','LENGTHMEASURE',real(w)),prop('Depth','LENGTHMEASURE',real(d)));
+      if (f.arch) props.push(prop('RoofType','LABEL',quote(f.arch.roof.type)),
+        prop('RoofRise','LENGTHMEASURE',real(f.arch.roof.rise)),
+        prop('FoundationType','LABEL',quote(f.arch.foundation.type)));
       if (!f.proxy) props.push(prop('IllustrativeWallThickness','LENGTHMEASURE',real(wall)),
         prop('IllustrativeSlabThickness','LENGTHMEASURE',real(slab)));
       relate(['model',f.id],building,root('PROPERTYSET',[f.id],'JEYA_Concept',list(props)));
       areas([f.id],building,'Building',{GrossFootprintArea:f.footprintArea,GrossFloorArea:f.footprintArea*f.floors});
       const storeys = [], step = f.levelHeight;
       // In building-local IFC axes, the footprint spans [0,w] × [-d,0].
-      const parts=storeyParts(f), profiles=new Map();
+      const levels=f.arch?architecture(f,idFor):null;
+      const parts=f.arch?[]:storeyParts(f), profiles=new Map();
       for (const part of parts) {
         const key=part.length+'x'+part.width;
         if (!profiles.has(key)) profiles.set(key,f.proxy
@@ -235,6 +407,10 @@
         const storey = root('BUILDINGSTOREY',key,(i+1)+'-qavat','$',level,'$','$','.ELEMENT.',real(step*i));
         storeys.push(storey);
         areas(key,storey,'BuildingStorey',{GrossFloorArea:f.footprintArea});
+        if(levels){
+          writeLevel(f,levels[i],i,storey,level);
+          continue;
+        }
         const pieces=parts.map(part=>{
           const row=measure(f,i+1,part,idFor);
           const loc=part.position ? placed(level,...part.position) : local(level);
@@ -314,6 +490,9 @@
   }
   const palette = {
     site:['Yer',.36,.57,.23], base:['Zamin',.24,.21,.12], building:['Fasad',.68,.46,.28],
+    wall:['Tashqi devor',.83,.74,.56],partition:['Ichki devor',.67,.76,.73],
+    window:['Deraza',.12,.52,.65],door:['Eshik',.52,.24,.09],stair:['Zinapoya',.71,.43,.22],
+    slab:['Plita',.38,.44,.49],foundation:['Poydevor',.21,.24,.28],
     roof:['Tom',.86,.84,.74], path:['Yo‘lak',.77,.67,.49], plaza:['Maydon',.71,.65,.55],
     water:['Suv',.045,.39,.55], road:['Yo‘l',.19,.22,.25], sport:['Sport',.63,.25,.14],
     bed:['Gulzor',.53,.68,.17], trunk:['Tana',.24,.13,.055], crown:['Barglar',.07,.33,.095]
@@ -347,8 +526,9 @@
       const primitives = parts.map(({kind,xyz,normals})=>{
         if (!materials.has(kind)) {
           const [label,...rgb] = palette[kind];
-          materials.set(kind,doc.materials.push({name:label,pbrMetallicRoughness:{
-            baseColorFactor:[...rgb,1],metallicFactor:0,roughnessFactor:kind==='water'?.19:.83}})-1);
+          const glass=kind==='window';
+          materials.set(kind,doc.materials.push({name:label,...(glass?{alphaMode:'BLEND'}:{}),pbrMetallicRoughness:{
+            baseColorFactor:[...rgb,glass?.45:1],metallicFactor:0,roughnessFactor:kind==='water'||glass?.19:.83}})-1);
         }
         return {attributes:{POSITION:attribute(xyz,true),NORMAL:attribute(normals)},material:materials.get(kind)};
       });
@@ -358,6 +538,34 @@
       doc.scenes[0].nodes.push(doc.nodes.push({name,mesh,...properties})-1);
     }
     const part = kind => ({kind,xyz:[],normals:[]});
+    function detailed(f,name,extras){
+      // Keep mesh coordinates close to the origin to retain precision on
+      // large parcels. The transform maps local +Z to site south, +Y up.
+      const [x,y]=JeyaArch.world(f,[0,0]),half=f.angle*Math.PI/360;
+      const children=[];
+      add(name,undefined,{translation:[x,0,y],rotation:[0,-Math.sin(half),0,Math.cos(half)],children,
+        extras:{...extras,ifcGuid:idFor('BUILDING',f.id),floors:f.floors,height:f.height,
+          levelHeight:f.levelHeight,width:f.width,depth:f.depth,x:f.x,y:f.y,rotationDeg:f.angle,
+          footprintArea:f.footprintArea,grossFloorArea:f.footprintArea*f.floors,
+          roof:f.arch.roof,foundation:f.arch.foundation}});
+      architecture(f,idFor).forEach((groups,i)=>{
+        const z=i*f.levelHeight,contents=[];
+        children.push(doc.nodes.push({name:(i+1)+'-qavat',translation:[0,z,0],children:contents,
+          extras:{kind:'IfcBuildingStorey',storey:i+1,ifcGuid:idFor('BUILDINGSTOREY',f.id,i+1),
+            spaces:spaces(f,i+1,idFor)}})-1);
+        for(const {row,parts} of groups){
+          const geometry=part(row.role),label=names[row.role]+' · '+row.tag;
+          for(const p of parts) {
+            const {vertices,faces}=shell(p);
+            const points=vertices.map(([x,y,h])=>[x,h-z,y]);
+            for(const [a,b,c] of faces)triangle(geometry,points[a],points[b],points[c]);
+          }
+          contents.push(doc.nodes.push({name:label,mesh:mesh(label,geometry),
+            extras:{kind:row.kind,role:row.role,ifcGuid:row.guid,tag:row.tag,
+              storey:row.storey,volume:row.volume,pieceIds:row.pieceIds}})-1);
+        }
+      });
+    }
     const ground = part('site'), edge = part('base');
     surface(ground,boundary,0,edge,-.35);
     add('Hudud',mesh('Hudud',ground,edge),{extras:{ifcGuid:idFor('SITE'),kind:'site'}});
@@ -374,6 +582,7 @@
         add(name,plant,{translation:[f.x,0,f.y],scale:[f.radius,f.height,f.radius],
           extras:{...extras,radius:f.radius,height:f.height}});
       } else if (f.kind==='building') {
+        if(f.arch)return detailed(f,name,extras);
         const roof=part('roof'), walls=part('building');
         surface(roof,f.points,f.height,walls);
         add(name,mesh(name,roof,walls),{extras:{...extras,ifcGuid:idFor('BUILDING',f.id),floors:f.floors,
