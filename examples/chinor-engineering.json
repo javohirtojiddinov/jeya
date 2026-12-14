@@ -1,0 +1,527 @@
+{
+  "jeyaVersion": 4,
+  "index": 1,
+  "project": {
+    "modelId": "JEYA-CHINOR-ENG-004",
+    "name": "Chinor · Muhandislik",
+    "location": "Shartli uchastka",
+    "brief": "L shaklidagi ikki qavatli uy. Har bir qavatda uchta xona, umumiy yo‘lak va zinapoya. O‘quv namunasi.",
+    "type": "house",
+    "width": 30,
+    "depth": 40,
+    "floors": 2,
+    "pathWidth": 1,
+    "greenTarget": 30,
+    "budget": 0,
+    "rate": 0,
+    "files": [],
+    "approved": false,
+    "sample": true,
+    "rules": {
+      "setback": 3,
+      "gap": null,
+      "height": 10,
+      "coverage": 35,
+      "far": 0.8,
+      "source": "Namuna topshirig‘i, 1-band. Shartli qiymatlar"
+    },
+    "cad": {
+      "1": [
+        {
+          "id": "b1",
+          "name": "Asosiy uy",
+          "x": 15,
+          "y": 19,
+          "width": 14,
+          "depth": 10,
+          "angle": 12,
+          "floors": 2,
+          "levelHeight": 3.3,
+          "arch": {
+            "outline": [
+              [
+                0,
+                0
+              ],
+              [
+                0.75,
+                0
+              ],
+              [
+                0.75,
+                0.3
+              ],
+              [
+                1,
+                0.3
+              ],
+              [
+                1,
+                1
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            "roof": {
+              "type": "gable",
+              "rise": 1.8
+            },
+            "foundation": {
+              "type": "strip",
+              "depth": 0.65,
+              "width": 0.4
+            },
+            "levels": {
+              "1": {
+                "rooms": [
+                  {
+                    "id": "living",
+                    "name": "Mehmonxona",
+                    "x": 0.2,
+                    "y": 0.2,
+                    "width": 5.8,
+                    "depth": 4.8
+                  },
+                  {
+                    "id": "kitchen",
+                    "name": "Oshxona",
+                    "x": 0.2,
+                    "y": 5,
+                    "width": 5.8,
+                    "depth": 4.8
+                  },
+                  {
+                    "id": "study",
+                    "name": "Ish xonasi",
+                    "x": 9.9,
+                    "y": 3.2,
+                    "width": 3.9,
+                    "depth": 6.6
+                  }
+                ],
+                "openings": [
+                  {
+                    "id": "entry",
+                    "kind": "door",
+                    "edge": 4,
+                    "offset": 5.65,
+                    "width": 1.3,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "d1",
+                    "kind": "door",
+                    "edge": 1,
+                    "offset": 2.4,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "living"
+                  },
+                  {
+                    "id": "d2",
+                    "kind": "door",
+                    "edge": 1,
+                    "offset": 1.5,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "kitchen"
+                  },
+                  {
+                    "id": "d3",
+                    "kind": "door",
+                    "edge": 3,
+                    "offset": 1.5,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "study"
+                  },
+                  {
+                    "id": "w1",
+                    "kind": "window",
+                    "edge": 0,
+                    "offset": 1.65,
+                    "width": 2.6,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w2",
+                    "kind": "window",
+                    "edge": 4,
+                    "offset": 9.7,
+                    "width": 2.4,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w3",
+                    "kind": "window",
+                    "edge": 3,
+                    "offset": 1.7,
+                    "width": 2.2,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w4",
+                    "kind": "window",
+                    "edge": 5,
+                    "offset": 6.3,
+                    "width": 1.8,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w5",
+                    "kind": "window",
+                    "edge": 0,
+                    "offset": 7,
+                    "width": 2.3,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  }
+                ],
+                "stairs": [
+                  {
+                    "id": "s1",
+                    "x": 7.45,
+                    "y": 1.3,
+                    "width": 1.25,
+                    "depth": 4.4,
+                    "steps": 18
+                  }
+                ]
+              },
+              "2": {
+                "rooms": [
+                  {
+                    "id": "living",
+                    "name": "Yotoqxona",
+                    "x": 0.2,
+                    "y": 0.2,
+                    "width": 5.8,
+                    "depth": 4.8
+                  },
+                  {
+                    "id": "kitchen",
+                    "name": "Bolalar xonasi",
+                    "x": 0.2,
+                    "y": 5,
+                    "width": 5.8,
+                    "depth": 4.8
+                  },
+                  {
+                    "id": "study",
+                    "name": "Kutubxona",
+                    "x": 9.9,
+                    "y": 3.2,
+                    "width": 3.9,
+                    "depth": 6.6
+                  }
+                ],
+                "openings": [
+                  {
+                    "id": "w6",
+                    "kind": "window",
+                    "edge": 4,
+                    "offset": 5.6,
+                    "width": 1.9,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "d1",
+                    "kind": "door",
+                    "edge": 1,
+                    "offset": 2.4,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "living"
+                  },
+                  {
+                    "id": "d2",
+                    "kind": "door",
+                    "edge": 1,
+                    "offset": 1.5,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "kitchen"
+                  },
+                  {
+                    "id": "d3",
+                    "kind": "door",
+                    "edge": 3,
+                    "offset": 1.5,
+                    "width": 1,
+                    "height": 2.1,
+                    "sill": 0,
+                    "roomId": "study"
+                  },
+                  {
+                    "id": "w1",
+                    "kind": "window",
+                    "edge": 0,
+                    "offset": 1.65,
+                    "width": 2.6,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w2",
+                    "kind": "window",
+                    "edge": 4,
+                    "offset": 9.7,
+                    "width": 2.4,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w3",
+                    "kind": "window",
+                    "edge": 3,
+                    "offset": 1.7,
+                    "width": 2.2,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w4",
+                    "kind": "window",
+                    "edge": 5,
+                    "offset": 6.3,
+                    "width": 1.8,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  },
+                  {
+                    "id": "w5",
+                    "kind": "window",
+                    "edge": 0,
+                    "offset": 7,
+                    "width": 2.3,
+                    "height": 1.5,
+                    "sill": 0.85,
+                    "roomId": ""
+                  }
+                ],
+                "stairs": []
+              }
+            },
+            "engineering": {
+              "frame": {
+                "xs": [
+                  0.4,
+                  6.2,
+                  9.65,
+                  13.45
+                ],
+                "ys": [
+                  0.4,
+                  6.05,
+                  9.6
+                ],
+                "cw": 0.35,
+                "cd": 0.35,
+                "bw": 0.25,
+                "bh": 0.42,
+                "cover": 35,
+                "columnDia": 16,
+                "beamDia": 16,
+                "tieDia": 8,
+                "spacing": 180,
+                "load": 10
+              },
+              "routes": [
+                {
+                  "id": "sample-water",
+                  "name": "Oshxona · sovuq suv",
+                  "system": "water",
+                  "floor": 1,
+                  "size": 50,
+                  "points": [
+                    [
+                      6.75,
+                      9,
+                      0
+                    ],
+                    [
+                      6.75,
+                      9,
+                      1.05
+                    ],
+                    [
+                      6.75,
+                      8.35,
+                      1.05
+                    ],
+                    [
+                      1.4,
+                      8.35,
+                      1.05
+                    ],
+                    [
+                      1.4,
+                      7.1,
+                      1.05
+                    ]
+                  ]
+                },
+                {
+                  "id": "sample-drain",
+                  "name": "Oshxona · oqova",
+                  "system": "drain",
+                  "floor": 1,
+                  "size": 110,
+                  "points": [
+                    [
+                      1.9,
+                      7.1,
+                      0.65
+                    ],
+                    [
+                      1.9,
+                      7.1,
+                      0.4
+                    ],
+                    [
+                      1.9,
+                      8.88,
+                      0.4
+                    ],
+                    [
+                      6.5,
+                      8.88,
+                      0.4
+                    ],
+                    [
+                      6.5,
+                      8.88,
+                      0
+                    ]
+                  ]
+                },
+                {
+                  "id": "sample-heat",
+                  "name": "Mehmonxona · isitish",
+                  "system": "heat",
+                  "floor": 1,
+                  "size": 63,
+                  "points": [
+                    [
+                      6.95,
+                      9.1,
+                      0.58
+                    ],
+                    [
+                      6.95,
+                      1.08,
+                      0.58
+                    ],
+                    [
+                      1.6,
+                      1.08,
+                      0.58
+                    ],
+                    [
+                      1.6,
+                      2.2,
+                      0.58
+                    ]
+                  ]
+                },
+                {
+                  "id": "sample-power",
+                  "name": "Yoritish liniyasi",
+                  "system": "power",
+                  "floor": 1,
+                  "size": 40,
+                  "points": [
+                    [
+                      12.5,
+                      8.65,
+                      1.4
+                    ],
+                    [
+                      12.5,
+                      8.65,
+                      2.68
+                    ],
+                    [
+                      12.5,
+                      6.75,
+                      2.68
+                    ],
+                    [
+                      3.6,
+                      6.75,
+                      2.68
+                    ],
+                    [
+                      3.6,
+                      2.7,
+                      2.68
+                    ]
+                  ]
+                },
+                {
+                  "id": "sample-air",
+                  "name": "Havo kanali",
+                  "system": "air",
+                  "floor": 1,
+                  "size": 250,
+                  "points": [
+                    [
+                      1.45,
+                      4.12,
+                      2.47
+                    ],
+                    [
+                      5.2,
+                      4.12,
+                      2.47
+                    ],
+                    [
+                      5.2,
+                      7.68,
+                      2.47
+                    ],
+                    [
+                      10.82,
+                      7.68,
+                      2.47
+                    ],
+                    [
+                      10.82,
+                      4.25,
+                      2.47
+                    ]
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "cadType": "house"
+  }
+}

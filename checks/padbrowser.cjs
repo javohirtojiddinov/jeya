@@ -1,0 +1,80 @@
+/* Browser acceptance on local JEYA samples. No network or user profile. */
+'use strict';
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path'),fs=require('node:fs'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({headless:true,...(process.env.JEYA_BROWSER?{channel:process.env.JEYA_BROWSER}:{})});
+  try{
+    const page=await browser.newPage({viewport:{width:1380,height:880},acceptDownloads:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.setDefaultTimeout(7500);
+    const click=k=>page.locator('[data-do="'+k+'"]:visible').first().click();
+    const cmd=k=>page.locator('.geo-work [data-site="'+k+'"]').first();
+    const field=k=>page.locator('#geo-form [name="'+k+'"]');
+    const info=()=>page.locator('#geo-result').innerText();
+    const save=async name=>{
+      if(process.env.JEYA_SHOTS)await page.screenshot({path:path.join(process.env.JEYA_SHOTS,name+'.png'),animations:'disabled'});
+    };
+    await page.goto(pathToFileURL(path.resolve(__dirname,process.env.JEYA_SINGLE?'../JEYA-Project.html':'../index.html')).href);
+    await page.waitForSelector('#variants canvas');
+    await click('projects');await click('paddemo');
+    await page.waitForSelector('.pt-strip');
+    assert.match(await info(),/528 dona/);
+    assert.match(await info(),/P-5/);
+    await save('pt-browser');
+    for(const width of [390,768,1280]){
+      await page.setViewportSize({width,height:820});
+      assert.ok(await page.locator('.geo-work').evaluate(el=>el.scrollWidth<=innerWidth));
+      await save('pt-browser-'+width);
+    }
+    await page.locator('.pt-strip button').first().click();
+    assert.match(await page.locator('.geo-page-head').innerText(),/P-1 /);
+    await cmd('ptpage').click();
+    await page.waitForSelector('.geo-sheet svg');
+    assert.equal(await page.locator('#geo-pages button').count(),17);
+    assert.match(await page.locator('.geo-page-head').innerText(),/PT-01/);
+    await save('pt-sheet');
+    const [file]=await Promise.all([page.waitForEvent('download'),cmd('zip').click()]);
+    assert.equal(fs.readFileSync(await file.path()).readUInt32LE(0),0x04034b50);
+    await cmd('rc').click();
+    await field('blinding').selectOption('0');
+    assert.ok(await cmd('zip').isDisabled());
+    await cmd('run').click();
+    assert.match(await page.locator('#geo-message').innerText(),/70/);
+    await field('blinding').selectOption('1');
+    await cmd('foundation').click();
+    for(const dim of ['width','length'])await field(dim).fill('2');
+    await cmd('run').click();await cmd('rc').click();
+    assert.match(await info(),/8 \/ 11/);
+    await cmd('compare').click();
+    assert.match(await page.locator('.pt-variants').innerText(),/2,05/);
+    assert.equal(await field('width').inputValue(),'2');
+    await save('pt-variants');
+    await cmd('trial').click();
+    assert.match(await info(),/11 \/ 11/);
+    assert.equal(await field('width').inputValue(),'2.05');
+    assert.equal(await field('rcDia').inputValue(),'10');
+    await cmd('save').click();await page.click('[data-eng=undo]');await page.click('[data-eng=site]');
+    assert.equal(await field('width').inputValue(),'2.3');
+    await cmd('close').click();await page.click('[data-eng=redo]');await page.click('[data-eng=save]');
+    await click('export');
+    const [download]=await Promise.all([page.waitForEvent('download'),page.click('[data-do=download][data-key=json]')]);
+    const data=fs.readFileSync(await download.path()),doc=JSON.parse(data);
+    assert.equal(doc.jeyaVersion,7);
+    const s=doc.project.cad[1][0].arch.engineering.siteStudy;
+    assert.equal(s.rc.dia,10);assert.equal(s.ground.length,2.05);assert.ok(!('pads' in s.rc));
+    await click('close');await click('new');
+    await page.setInputFiles('#file',{name:'Chinor.json',mimeType:'application/json',buffer:data});
+    await page.waitForSelector('#parsed:has-text("JEYA nusxasi")');await page.click('#prepare');
+    await click('engineering');await page.click('[data-eng=site]');
+    assert.equal(await field('rcDia').inputValue(),'10');
+    await field('rcEnabled').selectOption('0');
+    assert.match(await info(),/Hisobga kiritish/);
+    await cmd('drawings').click();
+    assert.equal(await page.locator('#geo-pages button').count(),12);
+    assert.deepEqual(errors,[]);
+    console.log('PASS PT drawings, downloads, comparison, invalid controls, undo, v7 JSON reimport and v6 fallback.');
+  }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

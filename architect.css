@@ -1,0 +1,110 @@
+/* Architecture workspace */
+#nav button{padding-inline:11px}
+#nav button[data-do=architect]{color:var(--accent)}
+.ar-launch{width:100%;margin:0 0 10px;border:1px solid var(--edge);background:var(--glow);color:var(--accent)}
+.ar-bim div{padding:8px 0;border-bottom:1px solid var(--edge)}
+.ar-bim code{display:block}
+.cad-sheet select.ar-level{width:108px}
+dialog.architect{
+ --adark:#141a1e;--aline:var(--edge);--aside:clamp(298px,23.5vw,370px);
+ border:0;margin:0;padding:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:var(--bg);color:var(--text);overflow:hidden
+}
+body.light dialog.architect{--adark:#f5f8f6}
+dialog.architect[open]{display:grid;grid-template-rows:68px minmax(0,1fr) 32px}
+.ar-body{display:grid;grid-template-columns:89px minmax(0,1fr) var(--aside);min-height:0}
+.ar-head,.ar-foot,.ar-tools,.ar-history,.ar-commit,.ar-mode,.ar-floor,.ar-floor label,.ar-zoom,.ar-caption,.ar-totals div,.ar-picker,.ar-ops{display:flex;align-items:center}
+.ar-head{background:var(--strip);border-bottom:1px solid var(--aline);padding:0 16px;gap:10px;position:relative}
+.ar-head button{padding:10px}
+.ar-project{min-width:0;width:fit-content;max-width:20vw;padding-right:8px}
+.ar-project b,.ar-project small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ar-project small,.ar-caption small{font-size:11px;color:var(--sub);margin-top:3px}
+.ar-history{border-left:1px solid var(--edge);padding-left:9px}
+.ar-mode{border:1px solid var(--edge);background:var(--soft);border-radius:12px;padding:3px;gap:3px;position:absolute;left:50%;transform:translateX(-50%)}
+.ar-mode button{padding:7px 12px;font-size:12px}
+.ar-commit{gap:10px;margin-left:auto}
+.ar-commit button{padding-inline:16px}
+.architect button:disabled{cursor:default;opacity:.35}
+.architect [aria-pressed=true]{color:var(--accent);background:var(--glow)}
+.ar-tools{flex-direction:column;gap:4px;padding:15px 9px;border-right:1px solid var(--aline);overflow:auto;background:var(--strip)}
+.ar-tools button{display:flex;flex-direction:column;gap:7px;min-height:62px;width:100%;font-size:11px;padding:9px 1px}
+.ar-tools button[aria-pressed=true]{border:1px solid var(--edge)}
+.ar-stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 54% 37%,var(--soft),transparent 75%),var(--bg)}
+.ar-stage canvas{display:block;width:100%;height:100%;touch-action:none;outline:none;user-select:none}
+.ar-floor,.ar-zoom,.ar-snap,#ar-message{position:absolute;z-index:1;border:1px solid var(--edge);background:var(--strip);border-radius:11px;box-shadow:var(--shadow)}
+.ar-floor{left:17px;top:14px;gap:8px;padding:3px 11px;color:var(--accent)}
+.ar-floor small{color:var(--sub);font-size:11px}
+.ar-floor label{gap:5px;margin:0;color:var(--accent)}
+.ar-floor select,.ar-snap select{width:auto;cursor:pointer;font-size:12px;font-weight:600;margin:0;padding:7px 4px;background:transparent;border:0}
+.ar-snap{left:17px;bottom:17px;padding:2px 6px}
+.ar-zoom{bottom:16px;right:16px;padding:3px}
+.ar-zoom button{padding:7px}
+#ar-message{left:50%;transform:translateX(-50%);bottom:62px;font-size:13px;font-weight:500;line-height:1.5;padding:10px 16px;color:var(--accent);max-width:90%;width:max-content;pointer-events:none}
+#ar-message.bad{color:var(--warning);border-color:currentColor}
+.ar-panel{border-left:1px solid var(--edge);background:var(--surface);display:flex;flex-direction:column;min-height:0}
+.ar-caption{justify-content:space-between;padding:18px 19px;gap:12px;border-bottom:1px solid var(--edge)}
+.ar-caption h2{font-size:18px;letter-spacing:-.25px}
+.ar-editor{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:17px 19px}
+.ar-note{font-size:12px;color:var(--sub);line-height:1.5;margin:12px 0 15px}
+.ar-editor .ar-picker{gap:7px;margin-bottom:17px}
+.ar-editor .ar-picker select{min-width:0;margin:0}
+.ar-picker button{flex-shrink:0;padding:9px}
+.ar-editor label{font-size:12px;line-height:1.4;margin-bottom:14px}
+.ar-editor input,.ar-editor select,.ar-editor textarea{padding:9px 10px;font-size:13px;margin-top:5px}
+.ar-editor textarea{resize:vertical;line-height:1.55;font-family:ui-monospace,Consolas,monospace}
+.ar-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px}
+.ar-ops{gap:10px;margin:7px 0 14px}
+.ar-ops .primary{flex:1}
+.ar-editor form>button{width:100%;margin-top:8px}
+.ar-editor .ar-profiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ar-profiles button{border:1px solid var(--edge);padding:7px;color:var(--sub)}
+.ar-profiles button:hover{color:var(--accent)}
+.ar-totals{padding:13px 19px;background:var(--soft);border-top:1px solid var(--edge)}
+.ar-totals div{justify-content:space-between;gap:9px;padding:6px 0;font-size:12px;color:var(--sub)}
+.ar-totals b{color:var(--text)}
+.ar-totals div:last-child b{color:var(--accent)}
+.ar-foot{background:var(--strip);border-top:1px solid var(--edge);justify-content:space-between;font-size:11px;color:var(--sub);padding:0 20px;gap:14px}
+#ar-state{color:var(--accent);white-space:nowrap}
+@media(max-width:1160px){
+ #nav{gap:2px}#nav button{padding-inline:8px;font-size:12px}
+ .ar-mode{position:static;transform:none;margin-inline:auto}.ar-commit{margin-left:0}
+ .ar-body{grid-template-columns:75px minmax(0,1fr) 284px}
+ .ar-tools{padding:8px 5px}.ar-commit button{padding-inline:10px}.ar-head{padding:0 9px;gap:6px}
+ .ar-project{max-width:16vw}.ar-head button{padding:8px}
+ .ar-mode button{padding:7px 9px}.ar-editor,.ar-totals,.ar-caption{padding:13px 14px}
+}
+@media(max-width:1030px){
+ #nav button svg{display:none}.ar-mode svg{display:none}
+ .ar-commit button.secondary span{display:none}.ar-head .ar-project{max-width:13vw}
+}
+@media(max-width:940px){
+ .mobile-tabs button[data-do=architect]{display:none}
+ .ar-head .ar-project{display:none}.ar-caption{padding-block:10px}.ar-tools button{min-height:51px;padding:5px 1px}
+ .ar-body{grid-template-columns:68px minmax(0,1fr) 257px}
+ .ar-tools button{font-size:10px}.ar-editor .ar-profiles{gap:3px}.ar-profiles button{padding:5px}
+ .ar-floor{left:8px;top:8px}.ar-zoom{bottom:8px;right:8px}.ar-snap{left:8px;bottom:8px}
+}
+@media(max-width:760px){
+ .mobile-tabs button[data-do=architect]{display:inline-flex}
+ .mobile-tabs button{padding-inline:5px}
+ dialog.architect[open]{grid-template-rows:50px minmax(0,1fr)}
+ .ar-head{padding:0 4px;gap:3px}.ar-head button,.ar-head .ar-mode button{padding:6px;font-size:11px}
+ .ar-mode,.ar-commit{gap:1px}.ar-history{padding-left:0;border:0}
+ .ar-commit button.primary span,.ar-foot{display:none}
+ .ar-body{grid-template-columns:1fr;grid-template-rows:55px minmax(0,1.2fr) minmax(0,1fr)}
+ .ar-tools{flex-direction:row;padding:4px 6px;border:0;border-bottom:1px solid var(--edge);gap:0}
+ .ar-tools button{min-height:0;gap:4px;flex:1;padding:4px 3px;font-size:10px}
+ .ar-tools svg{width:17px;height:17px}
+ .ar-panel{border:0;border-top:1px solid var(--edge);overflow:auto}
+ .ar-panel .ar-editor{overflow:visible;flex:auto;min-height:auto;padding:10px 15px}
+ .ar-editor label{margin-bottom:9px}
+ .ar-caption{padding:9px 15px;background:var(--surface);z-index:1}
+ .ar-caption h2{font-size:15px}
+ .ar-floor small{display:none}.ar-floor{padding:1px 6px}.ar-floor select,.ar-snap select{padding:5px 2px;font-size:11px}
+ .ar-zoom button{padding:4px}.ar-mode button span{font-size:11px}#ar-message{bottom:46px;font-size:12px;padding:8px}
+}
+@media(max-width:365px){.ar-head .ar-mode button,.ar-head button{padding:4px}.ar-tools button{font-size:9px}.mobile-tabs button{font-size:10px;padding-inline:3px}}
+@media(max-height:580px) and (orientation:landscape){
+ .ar-body{grid-template-rows:minmax(0,1fr);grid-template-columns:63px minmax(0,1fr) 235px}
+ .ar-tools{flex-direction:column;gap:5px}.ar-tools button{flex:none;min-height:50px}
+ .ar-totals{display:none}.ar-panel{overflow:auto}.ar-editor{flex:none}
+}

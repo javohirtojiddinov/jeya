@@ -1,0 +1,44 @@
+{
+  "jeyaVersion": 2,
+  "index": 1,
+  "project": {
+    "modelId": "JEYA-CAD-02-DEMO",
+    "name": "Chinor hovlisi",
+    "location": "Shartli uchastka",
+    "brief": "30 × 40 m uchastkada ikki qavatli uy. Har qavat 140 m². 12° burilish. O‘quv namunasi, qurilish uchun mo‘ljallanmagan.",
+    "type": "house",
+    "width": 30,
+    "depth": 40,
+    "floors": 2,
+    "pathWidth": 1,
+    "greenTarget": 30,
+    "budget": 0,
+    "rate": 0,
+    "files": [],
+    "approved": false,
+    "rules": {
+      "setback": 3,
+      "gap": null,
+      "height": 12,
+      "coverage": 35,
+      "far": 0.8,
+      "source": "Namuna topshirig‘i, 1-band (shartli qiymatlar)"
+    },
+    "cad": {
+      "1": [
+        {
+          "id": "b1",
+          "name": "Asosiy uy",
+          "x": 15,
+          "y": 19,
+          "width": 14,
+          "depth": 10,
+          "angle": 12,
+          "floors": 2,
+          "levelHeight": 3.3
+        }
+      ]
+    },
+    "cadType": "house"
+  }
+}
