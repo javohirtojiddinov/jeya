@@ -1,4 +1,5 @@
 node_modules/
 JEYA-Project.html
 *.log
+__pycache__/
 .DS_Store

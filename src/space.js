@@ -143,10 +143,10 @@
     for(let i=start;i<x.length;i++)sum+=x[i]*y[i];
     return sum;
   };
-  // Symmetric reduction and shifted implicit QR. Recover only the first six
+  // Symmetric reduction and shifted implicit QR. Recover only requested
   // mode vectors, replaying the orthogonal transformations in reverse order.
   // https://www.netlib.org/lapack/explore-html/d3/d16/group__steqr_ga889db27ed60b61d3855c5bf5a0853a68.html
-  function principalModes(A){
+  function principalModes(A,count){
     const n=A.length,d=array(n),e=array(n),reflectors=[],sweeps=[];
     for(let k=0;k<n;k++){
       d[k]=A[k][k];
@@ -198,7 +198,8 @@
       }
     }
     check(d.every(positive),vibrationError);
-    const largest=Array.from(d.keys()).sort((i,j)=>d[j]-d[i]).slice(0,6);
+    const order=Array.from(d.keys()).sort((i,j)=>d[j]-d[i]);
+    const largest=order.slice(0,count);
     sweeps.reverse();
     reflectors.reverse();
     return largest.map(idx=>{
@@ -213,14 +214,15 @@
         const proj=2*dot(vec,u,start);
         for(let i=start;i<n;i++)vec[i]-=proj*u[i];
       }
-      return {value:d[idx],vec};
+      const split=order.length>count&&idx===largest.at(-1)&&Math.abs(d[idx]-d[order[count]])<=1e-8*d[idx];
+      return {value:d[idx],vec,split};
     });
   }
   // Lumped kN·s²/m masses act in the two horizontal translations only.
   // B embeds their square roots. Bᵀ K⁻¹ B exactly condenses all massless DOFs
   // and has eigenvalues 1/ω². Its orthonormal eigenvectors are mass weighted.
   // https://opensees.github.io/OpenSeesDocumentation/user/manual/analysis/modalProperties.html
-  function vibration(masses,offset,backsolve){
+  function vibration(masses,offset,backsolve,count=6,recover){
     const badMass='Har bir erkin tugun uchun musbat massa kiriting. Mahkamlangan tayanchlarga massa berilmaydi.';
     check(masses&&typeof masses==='object'&&!Array.isArray(masses)&&offset.size>0&&
       Object.keys(masses).length===offset.size,badMass);
@@ -251,8 +253,8 @@
       check(Math.abs(left-right)<1e-8,vibrationError);
       A[i][j]=A[j][i]=(left+right)/2;
     }
-    const spectrum=principalModes(A);
-    return spectrum.map(({value,vec},idx)=>{
+    const spectrum=principalModes(A,count);
+    return spectrum.map(({value,vec,split},idx)=>{
       const lambda=value*scale;
       const residual=apply(vec).map((v,i)=>v/lambda-vec[i]);
       check(positive(lambda)&&dot(residual,residual)<1e-14&&Math.abs(dot(vec,vec)-1)<1e-8,vibrationError);
@@ -260,10 +262,24 @@
       const participation=[0,0];
       for(let i=0;i<size;i++)participation[i%2]+=vec[i]*weight[i];
       const fraction=s=>Math.min(1,(s/Math.sqrt(total))**2);
-      return {period:2*Math.PI*Math.sqrt(lambda),massX:fraction(participation[0]),massY:fraction(participation[1])};
+      const mode={period:2*Math.PI*Math.sqrt(lambda),massX:fraction(participation[0]),massY:fraction(participation[1])};
+      if(recover){
+        // B vec = M φ for the unit-generalized-mass mode. Solve once using
+        // the existing factorization; both excitation directions just scale
+        // these signed responses by the corresponding participation × Sa.
+        const nodal=Object.create(null);
+        let k=0;
+        for(const id of offset.keys()){
+          nodal[id]=[vec[k]*weight[k],vec[k+1]*weight[k+1],0,0,0,0];
+          k+=2;
+        }
+        const {displacements,reactions}=recover({nodal});
+        Object.assign(mode,{participation,nodal,displacements,reactions,split});
+      }
+      return mode;
     });
   }
-  function solve({nodes,elements,E,nu,cases,masses}){
+  function compute({nodes,elements,E,nu,cases,masses},count){
     check(positive(E)&&finite(nu)&&nu>-1&&nu<.5,'Elastiklik moduli yoki Puasson koeffitsiyentini tekshiring.');
     const points=index(nodes,360,'Tugun'),bars=index(elements,1800,'Element');
     index(cases,32,'Yuk holati');
@@ -337,6 +353,7 @@
       check(residual<=1e-7,'Tugunlarda kuch va momentlar muvozanati bajarilmadi. Modelni tekshiring.');
       return {displacements,reactions,forces,residual};
     }
+    if(count!==undefined)return vibration(masses,offset,backsolve,count,run);
     const result={cases:Object.fromEntries(cases.map(c=>[c.id,run(c)])),freeDofs:n,modes:[]};
     if(masses!==undefined){
       try{result.modes=vibration(masses,offset,backsolve)}
@@ -347,5 +364,10 @@
     }
     return result;
   }
-  globalThis.JeyaSpace=Object.freeze({solve});
+  const solve=input=>compute(input);
+  function modalResponses(input,count){
+    check(Number.isInteger(count)&&count>=1&&count<=48,'1–48 ta tebranish shaklini tanlang.');
+    return compute({...input,cases:[{id:'modal'}]},count);
+  }
+  globalThis.JeyaSpace=Object.freeze({solve,modalResponses});
 })();
