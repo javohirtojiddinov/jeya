@@ -221,7 +221,7 @@
           'N — taglik sathidagi samarali tik kuch. Mx va My uchun gorizontal reaksiyalarning yelkasi hisobga olindi. ex va ey — natijaviy kuchning markazdan siljishi.',
           'To‘liq kontakt bo‘lmasa bosim va cho‘kish keltirilmaydi. Chiziqcha qiymat yo‘qligini bildiradi. Tekshirilgan chegaralar qmax ≤ R va s ≤ '+unit(p.limit,'mm',3)+'.',
           'Cho‘kish qatlamlar bo‘yicha taxminiy baholandi. Sof bosimning chuqurlik bo‘yicha tarqalishida ikki vertikal birlikka bir gorizontal birlik olindi.',
-          rc?'Taglik egilishi va bosib ezish uchun PT varaqlarini ko‘ring. Sirpanish hamda zamin va bino o‘zaro ta’sirini alohida tekshiring.':'Poydevor tagligining egilishi, teshib o‘tilishi, sirpanishi, zaminning seysmik holati va o‘zaro ta’sir alohida tekshirilishi zarur.'
+          rc?.elastic?'Elastik tayanchlar. ZT varaqlarida turg‘unlik, PT varaqlarida taglik armaturasi va TU varaqlarida tugunlar keltirilgan.':rc?'Taglik egilishi va bosib ezish uchun PT varaqlarini ko‘ring. Sirpanish hamda zamin va bino o‘zaro ta’sirini alohida tekshiring.':'Poydevor tagligining egilishi, teshib o‘tilishi, sirpanishi, zaminning seysmik holati va o‘zaro ta’sir alohida tekshirilishi zarur.'
         ])+rect(15,256,390,12,amber)+text(19,263.5,'Xizmat yuki ostidagi natijalar taglikning yakuniy o‘lchamlari yoki armaturasi uchun tasdiq bermaydi.',3.6,warn,true,380);
       add('Alohida poydevorlar hisobi','Xizmat yuklari',body);
     });

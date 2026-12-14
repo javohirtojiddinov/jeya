@@ -5,15 +5,19 @@
   const requireValue=(ok,msg)=>{if(!ok)throw new RangeError(msg)};
   const text=(s,n)=>typeof s==='string'&&s.length<=n&&!/[\x00-\x1f\x7f]/.test(s);
   const descriptions={site:'Maydon',geologySource:'Geologiya hisoboti',spectrumSource:'Spektr manbasi',
-    region:'Mintaqa indeksi',soil:'Seysmik grunt toifasi',checks:'O‘qilgan hujjatlar',ground:'Zamin va poydevor',spectrum:'Javob spektri',rc:'Taglik armaturasi'};
+    region:'Mintaqa indeksi',soil:'Seysmik grunt toifasi',checks:'O‘qilgan hujjatlar',ground:'Zamin va poydevor',spectrum:'Javob spektri',rc:'Taglik armaturasi',stability:'Zamin turg‘unligi'};
   function defaults(){
     return {site:'',geologySource:'',spectrumSource:'',region:0,soil:0,checks:[],
       ground:JeyaGround.defaults(),spectrum:JeyaSpectrum.defaults()};
   }
   function validate(s){
     requireValue(s&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).every(k=>Object.hasOwn(descriptions,k))&&
-      Object.keys(descriptions).every(k=>k==='rc'||Object.hasOwn(s,k)),'Zamin va spektr sozlamalari to‘liq emas yoki ortiqcha maydon bor.');
+      Object.keys(descriptions).every(k=>k==='rc'||k==='stability'||Object.hasOwn(s,k)),'Zamin va spektr sozlamalari to‘liq emas yoki ortiqcha maydon bor.');
     if(Object.hasOwn(s,'rc'))JeyaPadRC.validate(s.rc);
+    if(Object.hasOwn(s,'stability')){
+      requireValue(!!s.rc,'Elastik tayanchlar uchun taglik armaturasi hisobini yoqing.');
+      JeyaStability.validate(s.stability);
+    }
     requireValue([s.site,s.geologySource,s.spectrumSource].every(v=>text(v,160)),
       'Maydon nomi va manbalarni bir qatorda 160 belgigacha kiriting.');
     requireValue([0,1,2,3,4].includes(s.region)&&[0,1,2,3].includes(s.soil),'Mintaqa va grunt toifasini tekshiring.');
@@ -93,12 +97,19 @@
   function run(b,settings=b.arch?.engineering?.siteStudy||defaults()){
     validate(settings);
     const s=structuredClone(settings);
-    const report={...JeyaAnalysis.run(b),building:structuredClone(b)};
-    const ground=JeyaGround.run(report,s.ground),spectrum=JeyaSpectrum.run(report,s.spectrum);
+    const fixed={...JeyaAnalysis.run(b),building:structuredClone(b)};
+    const fixedGround=JeyaGround.run(fixed,s.ground),spectrum=JeyaSpectrum.run(fixed,s.spectrum);
+    let report=fixed,ground=fixedGround,stability=null;
+    if(s.stability){
+      const springs=JeyaStability.foundation(fixedGround,s.stability);
+      report={...JeyaAnalysis.run(b,fixed.params,springs.supports),building:fixed.building};
+      ground=JeyaGround.run(report,s.ground);
+      stability=JeyaStability.run(springs,fixed,fixedGround,report,ground);
+    }
     const review={site:s.site||'Maydon kiritilmagan',geologySource:s.geologySource||'Manba kiritilmagan',
       spectrumSource:s.spectrumSource||'Manba kiritilmagan',region:s.region,soil:s.soil,
       items:JeyaStandards.entries.map(e=>({...e,checked:s.checks.includes(e.id)}))};
-    const notes=JeyaStandards.guidance(report,spectrum);
+    const notes=JeyaStandards.guidance(fixed,spectrum);
     if(!s.geologySource.trim()||equal(s.ground.layers,JeyaGround.defaults().layers))
       notes.unshift('Grunt profili namunaviy yoki izlanish manbasi kiritilmagan.');
     if(!s.spectrumSource.trim()||equal(s.spectrum.points,JeyaSpectrum.defaults().points))
@@ -107,9 +118,32 @@
     if(!s.region||!s.soil)notes.push('Wi uchun mintaqa va grunt toifasi tanlanmagan.');
     const factors=s.region&&s.soil?spectrum.modes.map(m=>({index:m.index,period:m.period,...coefficient(m.period,s.region,s.soil)})):[];
     review.notes=notes;review.factors=factors;
-    const rc=s.rc?JeyaPadRC.run(report,ground,s.rc):null;
-    const warnings=[...new Set([...(rc?.warnings||[]),...notes,...ground.warnings,...spectrum.warnings,...report.warnings])];
-    return {report,ground,spectrum,review,warnings,settings:s,rc};
+    const rc=s.rc?JeyaPadRC.run(report,ground,s.rc,stability):null;
+    const v={report,ground,spectrum,review,settings:s,rc};
+    if(stability){
+      rc.elastic=true;
+      v.stability=stability;
+      v.joint=JeyaJoint.run(v);
+    }
+    v.warnings=[...new Set([...(stability?.warnings||[]),...(v.joint?.warnings||[]),...(rc?.warnings||[]),
+      ...notes,...ground.warnings,...spectrum.warnings,...report.warnings])];
+    return v;
+  }
+  // Re-solve the frame at each candidate geometry. Bar diameter does not
+  // change the gross-section rigidities used by this model.
+  function compare(v){
+    const {report,ground,settings,stability:z}=v;
+    if(!z)return JeyaPadRC.compare(report,ground,settings.rc);
+    return JeyaPadRC.compare(report,ground,settings.rc,geometry=>{
+      const initial=JeyaGround.run(z.fixed,geometry);
+      if(initial.overlaps.length||z.config.mode==='auto'&&initial.tail>.1+1e-12)return null;
+      const springs=JeyaStability.foundation(initial,z.config);
+      if(springs.limits.length)return null;
+      const current=JeyaAnalysis.run(report.building,report.params,springs.supports);
+      const trial=JeyaGround.run(current,geometry);
+      const next=JeyaStability.run(springs,z.fixed,initial,current,trial);
+      return next.pads.every(p=>p.status==='within')?current:null;
+    });
   }
   function demo(){
     const project=JeyaEngineering.demo(),e=project.cad[1][0].arch.engineering;
@@ -128,5 +162,16 @@
     JeyaArchCheck.validate(b);
     return p;
   }
-  globalThis.JeyaSite=Object.freeze({defaults,validate,changes,coefficient,run,demo,padDemo});
+  function stabilityDemo(){
+    const p=padDemo(),b=p.cad[1][0],e=b.arch.engineering,s=e.siteStudy;
+    p.name='Chinor · Zamin turg‘unligi';
+    Object.assign(e.frame,{columnDia:28,beamDia:25,spacing:100});
+    e.analysis.fcd=28;
+    s.rc.pitch=190;s.ground.thickness=.68;
+    s.ground.layers[1].name='Mayda qum';
+    s.stability={...JeyaStability.defaults(),confirmed:true,source:'O‘quv misoli · shartli grunt parametrlari'};
+    JeyaArchCheck.validate(b);
+    return p;
+  }
+  globalThis.JeyaSite=Object.freeze({defaults,validate,changes,coefficient,run,compare,demo,padDemo,stabilityDemo});
 })();

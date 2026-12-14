@@ -179,10 +179,10 @@
     return {...member,design};
   }
 
-  function run(b,params=b?.arch?.engineering?.analysis||defaults()){
+  function run(b,params=b?.arch?.engineering?.analysis||defaults(),supports=null){
     const p=structuredClone(params);
     const {input,sections,levels,area,dead,live,baseX,baseY,weight,warnings,frame}=model(b,p);
-    const raw=JeyaSpace.solve(input);
+    const raw=supports?JeyaSpace.elastic(input,supports):JeyaSpace.solve(input);
     if(raw.modalWarning)warnings.push(raw.modalWarning);
     const columns=sections.filter(m=>m.kind==='column');
     for(const l of levels){

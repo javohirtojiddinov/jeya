@@ -229,7 +229,7 @@
       rect(285,218,120,37,apricot)+notes(288,225,114,[
         'Alohida tagliklar AR poydevoridan mustaqil variant.',
         rc?'Taglik armaturasi va bosib ezish uchun PT varaqlarini':'Nol belgi shartli yer sathiga mos. Taglik armaturasi,',
-        rc?'ko‘ring. Sirpanish va ustun tuguni tekshirilmagan.':'teshilish, sirpanish va ustun tuguni hisoblanmagan.',
+        rc?.elastic?'ko‘ring. ZT va TU varaqlarida qo‘shimcha tahlil.':rc?'ko‘ring. Sirpanish va ustun tuguni tekshirilmagan.':'teshilish, sirpanish va ustun tuguni hisoblanmagan.',
         'Tagliklar ustma-ust tushsa, hajmlar ikki marta',
         'sanalishi mumkin. Kesimni muhandis aniqlashtiradi.'
       ],red);

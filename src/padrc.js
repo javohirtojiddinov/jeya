@@ -124,7 +124,7 @@
       z:-D+(lower?t-depth/1000:depth/1000)};
   }
   const peak=(arr,key)=>arr.reduce((a,b)=>a[key]>=b[key]?a:b);
-  function run(report,ground,config=defaults()){
+  function run(report,ground,config=defaults(),stability=null){
     validate(config);
     const c=structuredClone(config),{width:B,length:L,thickness:t,depth:D}=ground.config;
     const {cw,cd}=report.frame,{fcd,fyd,density}=report.params;
@@ -145,10 +145,12 @@
     const distributed=density*t+ground.backfill/(B*L-cw*cd)-ground.pore;
     const k={c,B,L,D,t,cw,cd,dx,dy,d,ux,uy,fcd,fyd,distributed,weight:ground.addWeight};
     let drawn=0,mass=0,bars=0;
-    const pads=ground.pads.map(p=>{
+    const pads=ground.pads.map((p,index)=>{
       const serviceOK=p.status==='within',issues=[],cases=[];
       const a={id:p.id,label:p.label,x:p.x,y:p.y,serviceOK,issues,cases,lines:[],mass:0,draw:false,
         punch:null,shear:null,controlP:null,controlV:null,inclined:null,strut:null};
+      if(stability?.invalid)issues.push('Elastik modelning barcha tayanchlarida to‘liq tutashuv talab qilinadi.');
+      else if(stability&&stability.pads[index].status!=='within')issues.push('ZT bo‘yicha ochiq masalalar bor.');
       if(!serviceOK)issues.push('Xizmat yukidagi tekshiruv ochiq.');
       if(p.overlap){issues.push('Qo‘shni taglik bilan kesishuv.');return a}
       for(const combo of combos)cases.push(response(combo,p,k));
@@ -180,13 +182,16 @@
   }
   // Trial designs are never applied by the solver. Keep depth, loads, soil
   // and materials unchanged. First feasible size, then minimum bar mass.
-  function compare(report,ground,config){
+  function compare(report,ground,config,recompute=null){
     validate(config);
     const g=ground.config;
     for(let step=0;step<=12;step++){
       const width=+(g.width+step*.05).toFixed(9),length=+(g.length+step*.05).toFixed(9);
       if(width>30||length>30)break;
-      const trial=JeyaGround.run(report,{...g,width,length});
+      const geometry={...g,width,length};
+      const current=recompute?recompute(geometry):report;
+      if(!current)continue;
+      const trial=JeyaGround.run(current,geometry);
       if(trial.overlaps.length)break;
       if(trial.pads.some(p=>p.status!=='within'))continue;
       const rows=[];
@@ -195,7 +200,7 @@
         if(g.thickness*1000-2*c.cover-4*dia<Math.max(30,dia))continue;
         const d=g.thickness-(c.cover+dia)/1000;
         if(width<=report.frame.cw+d||length<=report.frame.cd+d)continue;
-        const r=run(report,trial,c);
+        const r=run(current,trial,c);
         if(r.drawn===trial.pads.length)rows.push({width,length,dia,bars:r.bars,mass:r.mass,
           punch:Math.max(...r.pads.map(p=>p.punch)),pressure:trial.maxPressure,settlement:trial.maxSettlement});
       }

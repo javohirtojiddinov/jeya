@@ -4,9 +4,16 @@
   const escape=s=>String(s).toWellFormed().replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[c]);
   function sheets(v,name){
     const {report,ground,spectrum,review}=v;
-    return [...JeyaWorking.sheets(report,ground,name,v.rc),
-      ...JeyaSitePages.sheets(report,ground,spectrum,review,name,v.rc),
-      ...(v.rc?JeyaPadPages.sheets(v,name):[])];
+    const design=v.stability?'Elastik statika / '+(name||'Nomsiz loyiha'):name;
+    // Keep the model note on H sheets even for long project names.
+    const label=Array.from(name||'Nomsiz loyiha');
+    const mixed=v.stability?'Elastik statika · bikr tayanchli spektr / '+
+      (label.length>32?label.slice(0,31).join('')+'…':label.join('')):name;
+    return [...JeyaWorking.sheets(report,ground,design,v.rc),
+      ...JeyaSitePages.sheets(report,ground,spectrum,review,mixed,v.rc),
+      ...(v.rc?JeyaPadPages.sheets(v,design):[]),
+      ...(v.stability?JeyaStabPages.sheets(v,name):[]),
+      ...(v.joint?JeyaJoint.sheets(v,name):[])];
   }
   function html(pages,name){
     return '<!doctype html><html lang="uz"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
@@ -61,6 +68,68 @@
         face:bar.face==='bottom'?'Pastki':'Yuqori'});
     }
   }
+  // Do not reuse the service pressure limit (bearing, kPa) or bar moment
+  // capacity (capacity, kN m/m) for support resistance or utilisation.
+  const stabilityFields={
+    H:'H (kN)',uz:'uz (mm)',rotX:'θx (rad)',rotY:'θy (rad)',rotZ:'θz (rad)',
+    gravity:'Faqat vertikal yuklar',delta:'Yuk og‘ishi δ (°)',bEff:'b′ (m)',lEff:'l′ (m)',
+    ng:'Nγ',nq:'Nq',nc:'Nc',eta:'η',xg:'ξγ',xq:'ξq',xc:'ξc',nu:'Nu (kN)',
+    resistance:'γc Nu / γn (kN)',utilization:'Yuk ko‘tarish nisbati',
+    slide:'Sirpanish nisbati',edgeX:'X chet nisbati',edgeY:'Y chet nisbati',
+    controlB:'Yuk ko‘tarishni belgilovchi yuk',controlSld:'Sirpanishni belgilovchi yuk',
+    controlX:'X chetni belgilovchi yuk',controlY:'Y chetni belgilovchi yuk',
+    columnId:'Ustun belgisi',role:'Tugun sterjeni',clear:'Yuqori to‘rgacha sof oraliq (mm)',
+    pedestal:'Ustun osti kesimi nisbati',controlStem:'Ustun ostini belgilovchi yuk'
+  };
+  function stabilityRows(v,add){
+    const {stability:s,ground:g,report:r,joint}=v,c=s.config;
+    const yes=x=>x==null?null:x?'Ha':'Yo‘q';
+    const fields=(type,data,units)=>{
+      for(const [id,unit] of Object.entries(units))add({type,id,unit,value:data[id]});
+    };
+    add({type:'ZT · model',source:'Statik hisob elastik tayanchlarda. Spektr alohida bikr tayanchlarda. Maksimumlar qo‘shilmaydi.'});
+    add({type:'ZT · usul',source:'ShNQ 2.02.01-24, 141, 142 va 150-bandlar. Yuk ko‘tarish faqat G, Q uchun. Seysmik yuk ko‘tarish hisoblanmadi.'});
+    add({type:'ZT · cheklov',source:'Sirpanish va chetga ag‘darilish soddalashtirilgan. Bo‘sh katak hisoblanmagan yoki qo‘llanmaydi.'});
+    add({type:'ZT · manba',source:c.source,id:'confirmed',value:yes(c.confirmed)});
+    fields('ZT · kirish',c,{mode:'',ks:'kN/m³',kh:'kN/m³',phi:'°',cohesion:'kPa',friction:'°',soilType:'',category:''});
+    fields('ZT · zamin',g,{area:'m²',overburden:'kPa',pore:'kPa',addWeight:'kN'});
+    fields('ZT · hisobiy',s,{ks:'kN/m³',kh:'kN/m³',gammaC:'ulush',gammaN:'ulush',gamma:'kN/m³',preload:'kN'});
+    s.k.forEach((value,i)=>add({type:'ZT · prujina',id:['kx','ky','kz','krx','kry','krz'][i],
+      unit:i<3?'kN/m':'kN·m/rad',value}));
+    const fixed=new Map(s.fixed.combos.map(a=>[a.id,a])),elastic=new Map(r.combos.map(a=>[a.id,a]));
+    const reaction=([rx,ry,rz,rmx,rmy,rmz])=>({rx,ry,rz,rmx,rmy,rmz});
+    for(const [i,p] of s.pads.entries()){
+      const tag={id:p.id,name:p.label,x:p.x,y:p.y};
+      const f=s.fixedGround.pads[i];
+      add({...tag,type:'ZT · bikr xizmat',...reaction(f.reaction),N:f.N,qmax:f.qmax,settlement:f.settlement,
+        source:f.issues.join(' ')||'G + λQ'});
+      add({...tag,type:'ZT · natija',utilization:p.bearing,slide:p.slide,edgeX:p.edgeX,edgeY:p.edgeY,
+        controlB:p.controlB,controlSld:p.controlS,controlX:p.controlX,controlY:p.controlY,
+        source:p.issues.join(' ')||'Dastlabki hisob'});
+      for(const a of p.cases){
+        const combo=a.id,e=elastic.get(combo),[x,y,z,rotX,rotY,rotZ]=e.displacements[p.id];
+        add({...tag,type:'ZT · bikr',combo,...reaction(fixed.get(combo).reactions[p.id])});
+        add({...tag,type:'ZT · elastik',combo,...reaction(e.reactions[p.id]),
+          ux:x*1000,uy:y*1000,uz:z*1000,rotX,rotY,rotZ,
+          gravity:yes(a.gravity),N:a.N,H:a.H,Mx:a.Mx,My:a.My,ex:a.ex,ey:a.ey,contact:yes(a.contact),
+          delta:a.delta,axis:a.axis,bEff:a.bEff,lEff:a.lEff,ng:a.ng,nq:a.nq,nc:a.nc,
+          eta:a.eta,xg:a.xg,xq:a.xq,xc:a.xc,nu:a.nu,
+          resistance:a.capacity,utilization:a.bearing,slide:a.slide,edgeX:a.edgeX,edgeY:a.edgeY,
+          source:a.issues.join(' ')});
+      }
+    }
+    if(!joint)return;
+    fields('TU · kirish',r.frame,{cover:'mm',columnDia:'mm',tieDia:'mm',spacing:'mm'});
+    fields('TU · kirish',r.params,{gap:'mm',minRatio:'ulush'});
+    add({type:'TU · jami',value:joint.drawn,unit:'dona',mass:joint.mass,source:'Faqat chizilgan tugunlar. Ustun sterjenining qo‘shimcha qismi va xomutlar. Ilgaklar va ulashlar hisobga olinmagan.'});
+    for(const p of joint.pads){
+      const tag={id:p.id,name:p.label,columnId:p.columnId};
+      add({...tag,type:'TU · natija',draw:yes(p.draw),anchor:p.anchor,available:p.available,clear:p.clear,
+        pedestal:p.ratio,controlStem:p.control,source:p.issues.join(' ')});
+      if(p.draw)for(const bar of p.lines)add({...tag,type:'TU · armatura',role:bar.role==='main'?'Bo‘ylama':'Xomut',
+        count:bar.count,dia:bar.dia,length:bar.length,spacing:bar.spacing,mass:bar.mass});
+    }
+  }
   // A single typed table. User-entered strings are emitted as inert Excel text.
   function csv(v){
     function cell(x){
@@ -82,6 +151,7 @@
       vx:'Vx (kN)',vy:'Vy (kN)',ux:'ux (mm)',uy:'uy (mm)',dx:'Δx/h (%)',dy:'Δy/h (%)',
       rx:'Rx (kN)',ry:'Ry (kN)',rz:'Rz (kN)',rmx:'RMx (kN·m)',rmy:'RMy (kN·m)',rmz:'RMz (kN·m)'};
     if(v.rc)Object.assign(names,padFields);
+    if(v.stability)Object.assign(names,stabilityFields);
     const keys=Object.keys(names),rows=[],add=o=>rows.push(keys.map(k=>cell(o[k])).join(';'));
     add(names);
     add({type:'Maydon',name:r.site,source:'Eskiz. Qurilish uchun yaroqsiz. Spektral maksimumlar alohida, ishorasiz.'});
@@ -99,6 +169,7 @@
       p.contributions.forEach((x,i)=>add({type:'Cho‘kish',id:p.label,name:g.config.layers[i].name,value:x,unit:'mm'}));
     }
     if(v.rc)padRows(v,add);
+    if(v.stability)stabilityRows(v,add);
     for(const [period,sa] of s.config.points)add({type:'T Sa',period,sa});
     s.modes.forEach((m,i)=>add({...m,type:'Shakl',id:m.index,massX:m.massX*100,massY:m.massY*100,vx:m.baseX,vy:m.baseY,wi:r.factors[i]?.value}));
     for(const l of s.levels)add({...l,type:'Qavat',id:l.floor,dx:l.driftX*100,dy:l.driftY*100});
@@ -141,6 +212,45 @@
       }
     }
   }
+  function jointSteel(v,pads,bars,line,mark){
+    const check=ok=>{if(!ok)throw Error('Tugun va ustun armaturasi mos emas. Hisobni yangilang.')};
+    const same=(a,b)=>Math.abs(a-b)<1e-8;
+    check(v.joint.pads.length===pads.length);
+    const columns=new Map(bars.filter(b=>b.floor===1&&b.role==='main').map(b=>[b.memberId,b]));
+    for(const [i,p] of v.joint.pads.entries()){
+      const t=pads[i];
+      check(p.id===t.id&&p.label===t.label&&same(p.x,t.x)&&same(p.y,t.y));
+      if(!p.draw){
+        mark(p.label+' / TU STOP',[t.x,t.y,0],Math.min(.13,t.width*.095),'TU_REVIEW');
+        continue;
+      }
+      const column=columns.get(p.columnId),groups=JeyaJoint.bars(v,p);
+      check(column&&v.rc.pads[i].draw&&p.lines.length===2&&groups.length===2&&
+        new Set(groups.map(b=>b.role)).size===2);
+      for(const {role,dia,paths} of groups){
+        const spec=p.lines.find(b=>b.role===role),main=role==='main';
+        check((main||role==='tie')&&spec&&spec.dia===dia&&spec.count===paths.length&&
+          (main?dia===column.dia&&column.count===paths.length:dia===v.report.frame.tieDia));
+        const endpoints=new Set(),layer=main?'TU_MAIN':'TU_TIE';
+        for(const [j,path] of paths.entries()){
+          check(path.length===(main?2:5));
+          if(main){
+            // Each added length must end exactly at a different KR column bar.
+            const index=column.paths.findIndex(([base])=>path.some(pt=>base.every((a,k)=>same(a,pt[k]))));
+            check(index>=0&&!endpoints.has(index));
+            endpoints.add(index);
+          }else check(path[0].every((a,k)=>same(a,path.at(-1)[k])));
+          let length=0;
+          for(let a=1;a<path.length;a++){
+            const u=path[a-1],w=path[a];
+            length+=Math.hypot(u[0]-w[0],u[1]-w[1],u[2]-w[2]);
+            line(layer,u,w,t.id,dia,(main?'M-':'T-')+(j+1));
+          }
+          check(same(length,spec.length));
+        }
+      }
+    }
+  }
   function dxf(v){
     const {report:r,ground:g}=v,{pads,members,bars}=JeyaWorking.geometry(r,g);
     const {width:w,depth:h,floors,levelHeight}=r.building;
@@ -150,6 +260,7 @@
       layers.push(['PT_REVIEW',1]);
       for(const [mat,color] of Object.entries(matLayers))layers.push(['PT_'+mat.toUpperCase(),-color]);
     }
+    if(v.joint)layers.push(['TU_MAIN',-24],['TU_TIE',-140],['TU_REVIEW',1]);
     const group=f=>'KR_'+String(f).padStart(2,'0');
     for(let f=1;f<=floors;f++)for(const [key,color] of [['COLUMN',3],['BEAM',5],['BAR',30],['TIE',32]])
       layers.push([group(f)+'_'+key,key==='BAR'||key==='TIE'?-color:color]);
@@ -201,10 +312,12 @@
       mark(t.label+(t.status==='review'?' !':''),[t.x,t.y+t.depth*.33,0],Math.min(.18,t.width*.12));
     }
     if(v.rc)padSteel(v.rc,pads,line,mark);
+    if(v.joint)jointSteel(v,pads,bars,line,mark);
     for(const m of members)box(group(m.floor)+'_'+m.kind.toUpperCase(),m.points,m.z,m.height,m.id);
     for(const b of bars)for(const p of b.paths)for(let i=1;i<p.length;i++)
       line(group(b.floor)+(b.role==='main'?'_BAR':'_TIE'),p[i-1],p[i],b.memberId,b.dia);
-    mark('JEYA / KR / ESKIZ - QURILISH UCHUN YAROQSIZ / m',[w/2,h+pad*.94,0],Math.min(.18,w/60));
+    const model=v.stability?'KR + PT + TU / ELASTIK STATIKA':'KR';
+    mark('JEYA / '+model+' / ESKIZ - QURILISH UCHUN YAROQSIZ / m',[w/2,h+pad*.94,0],Math.min(.18,w/60));
     put(0,'ENDSEC',0,'EOF','');
     return chunks.join('\r\n').replace('SEED',next());
   }

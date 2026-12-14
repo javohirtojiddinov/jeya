@@ -110,3 +110,13 @@ dialog.geo-work[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 .geo-table td:has(a){width:95px}
 .geo-table:has(a) td:nth-child(2){white-space:normal;text-align:left;min-width:180px}
 .geo-table:has(a) th:nth-child(2){text-align:left}
+.zt-viz{padding:16px 18px;background:var(--surface);border:1px solid var(--edge);border-radius:12px}
+.zt-key{display:flex;align-items:center;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:14px}
+.zt-key b{margin-right:auto}
+.zt-fixed{--bar:var(--sub)}
+.zt-flex{--bar:var(--accent)}
+.zt-key span:before{content:"";display:inline-block;width:8px;height:8px;margin-right:6px;background:var(--bar);border-radius:50%}
+.zt-bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:16px 24px}
+.zt-line{display:grid;grid-template-columns:1fr 75px;gap:10px;align-items:center;font-size:13px;margin-top:6px;text-align:right}
+.zt-line i{border-radius:6px;height:7px;background:var(--bar)}
+.zt-line b{font-weight:500}

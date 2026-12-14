@@ -1,4 +1,5 @@
-/* Linear 3D Euler–Bernoulli frame, rigid joints, small displacements, fixed bases.
+/* Linear 3D Euler–Bernoulli frame, rigid joints, small displacements.
+   Static cases can use fixed bases or six linear springs per support.
    Coordinates in m, E in kN/m². Global loads per actual member metre.
    The six components at each node are ordered x,y,z,rx,ry,rz (radians).
    Returned local actions are the loads applied *to* the member at i, then j.
@@ -73,7 +74,7 @@
     const [x,y,z]=rotate(m.R,q),s=m.L/2,t=m.L**2/12;
     return [x*s,y*s,z*s,0,-z*t,y*t, x*s,y*s,z*s,0,z*t,-y*t];
   }
-  function factor(members,offset,n){
+  function factor(members,offset,n,springs){
     // Store the lower triangle and restrict elimination to its nonzero profile.
     const A=Array.from({length:n},(_,i)=>array(i+1)),first=A.map((_,i)=>i);
     for(const {a,b,K,R} of members){
@@ -90,6 +91,19 @@
         A[row][col]+=val;
         first[row]=Math.min(first[row],col);
       }
+    }
+    // Rigid link from the frame node to the pad at Δz = −D:
+    // T u = [ux−D ry, uy+D rx, uz, rx, ry, rz]. Add Tᵀ diag(k) T.
+    // https://opensees.github.io/OpenSeesDocumentation/user/manual/model/mp_constraint/rigidLink.html
+    for(const [id,{depth:D,k}] of springs){
+      const p=offset.get(id);
+      for(let i=0;i<6;i++)A[p+i][p+i]+=k[i];
+      A[p+3][p+3]+=D*k[1]*D;
+      A[p+4][p+4]+=D*k[0]*D;
+      A[p+3][p+1]+=D*k[1];
+      A[p+4][p]-=D*k[0];
+      first[p+3]=Math.min(first[p+3],p+1);
+      first[p+4]=Math.min(first[p+4],p);
     }
     // D K D = L Lᵀ, reducing the difference in rotational/translation scales.
     const scale=A.map((row,i)=>{
@@ -279,26 +293,29 @@
       return mode;
     });
   }
-  function compute({nodes,elements,E,nu,cases,masses},count){
+  function compute({nodes,elements,E,nu,cases,masses},count,springs=new Map()){
     check(positive(E)&&finite(nu)&&nu>-1&&nu<.5,'Elastiklik moduli yoki Puasson koeffitsiyentini tekshiring.');
     const points=index(nodes,360,'Tugun'),bars=index(elements,1800,'Element');
     index(cases,32,'Yuk holati');
     const offset=new Map();
     for(const p of nodes){
       check([p.x,p.y,p.z].every(finite)&&[true,false,undefined].includes(p.fixed),'Tugun koordinatalari va tayanchni tekshiring.');
-      if(!p.fixed)offset.set(p.id,offset.size*6);
+      if(!p.fixed||springs.has(p.id))offset.set(p.id,offset.size*6);
     }
-    check(offset.size<=180,'Hisob uchun eng ko‘pi bilan 180 ta erkin tugun tanlang.');
+    const bases=nodes.filter(p=>p.fixed);
+    check(nodes.length-bases.length<=180,'Hisob uchun eng ko‘pi bilan 180 ta erkin tugun tanlang.');
+    if(springs.size)check(bases.length===springs.size&&bases.every(p=>springs.has(p.id)),
+      'Prujinalarni barcha tayanchlarga va faqat tayanchlarga biriktiring.');
     const members=elements.map(e=>member(e,points,E,nu));
     const adjacency=new Map(nodes.map(n=>[n.id,[]]));
     for(const {a,b} of members){
       adjacency.get(a).push(b);
       adjacency.get(b).push(a);
     }
-    const reached=new Set(nodes.filter(p=>p.fixed).map(p=>p.id));
+    const reached=new Set(bases.map(p=>p.id));
     for(const id of reached)for(const next of adjacency.get(id))reached.add(next);
     check(reached.size===nodes.length,'Har bir erkin tugun mahkamlangan tayanchga bog‘lanishi kerak.');
-    const n=offset.size*6,backsolve=factor(members,offset,n);
+    const n=offset.size*6,backsolve=factor(members,offset,n,springs);
     function run(load){
       const applied=loads(load.nodal,points,6),distributed=loads(load.distributed,bars,3);
       const rhs=array(n),reference=[1,1];
@@ -312,6 +329,9 @@
         }
       }
       for(const [id,F] of applied)add(id,F,0);
+      // Net weight acts at the pad centre only in the permanent load case.
+      // Keep it separate from frame loads when recovering member actions.
+      if(load.id==='G')for(const [id,{preload}] of springs)add(id,[0,0,-preload,0,0,0],0);
       const local=members.map(m=>{
         const f=equivalent(m,distributed.get(m.id));
         const g=rotate(m.R,f,true);
@@ -322,9 +342,9 @@
       const u=backsolve(rhs);
       const displacements=Object.create(null),reactions=Object.create(null),forces=Object.create(null);
       const balance=new Map();
-      for(const {id,fixed} of nodes){
+      for(const {id} of nodes){
         const p=offset.get(id);
-        displacements[id]=fixed?six():Array.from(u.subarray(p,p+6));
+        displacements[id]=p===undefined?six():Array.from(u.subarray(p,p+6));
         balance.set(id,(applied.get(id)||six()).map(x=>-x));
       }
       members.forEach(({id,a,b,K,R},idx)=>{
@@ -347,15 +367,26 @@
       for(const {id,fixed} of nodes){
         const r=balance.get(id);
         check(r.every(finite),unstable);
-        if(fixed)reactions[id]=r;
-        else for(let j=0;j<6;j++)residual=Math.max(residual,Math.abs(r[j])/reference[j<3?0:1]);
+        let expected=six();
+        if(fixed){
+          reactions[id]=r;
+          if(!springs.size)continue;
+          // Independent spring check at the pad. Transport its reaction back
+          // to grade and remove pad weight to obtain the action on the frame.
+          const {depth:D,k,preload}=springs.get(id);
+          const [x,y,z,rx,ry,rz]=displacements[id];
+          const Fx=-k[0]*(x-D*ry),Fy=-k[1]*(y+D*rx);
+          expected=[Fx,Fy,-k[2]*z-(load.id==='G'?preload:0),
+            -k[3]*rx+D*Fy,-k[4]*ry-D*Fx,-k[5]*rz];
+        }
+        for(let j=0;j<6;j++)residual=Math.max(residual,Math.abs(r[j]-expected[j])/reference[j<3?0:1]);
       }
       check(residual<=1e-7,'Tugunlarda kuch va momentlar muvozanati bajarilmadi. Modelni tekshiring.');
       return {displacements,reactions,forces,residual};
     }
     if(count!==undefined)return vibration(masses,offset,backsolve,count,run);
     const result={cases:Object.fromEntries(cases.map(c=>[c.id,run(c)])),freeDofs:n,modes:[]};
-    if(masses!==undefined){
+    if(!springs.size&&masses!==undefined){
       try{result.modes=vibration(masses,offset,backsolve)}
       catch(error){
         if(!(error instanceof RangeError))throw error;
@@ -365,9 +396,22 @@
     return result;
   }
   const solve=input=>compute(input);
+  // Global k in kN/m and kN·m/rad, depth in m, signed downward preload in kN.
+  // The static support model supplies no foundation mass or dynamic stiffness.
+  function elastic(input,supports){
+    const plain=o=>o&&typeof o==='object'&&!Array.isArray(o)&&[null,Object.prototype].includes(Object.getPrototypeOf(o));
+    check(plain(supports)&&Object.keys(supports).length,'Elastik tayanchlar ro‘yxatini tekshiring.');
+    const springs=new Map(Object.entries(supports));
+    for(const [id,s] of springs){
+      check(plain(s)&&finite(s.depth)&&s.depth>=0&&finite(s.preload)&&
+        Array.isArray(s.k)&&s.k.length===6&&Array.from(s.k).every(positive),
+        id+' tayanchining chuqurligi, og‘irligi va oltita musbat bikrligini tekshiring.');
+    }
+    return compute(input,undefined,springs);
+  }
   function modalResponses(input,count){
     check(Number.isInteger(count)&&count>=1&&count<=48,'1–48 ta tebranish shaklini tanlang.');
     return compute({...input,cases:[{id:'modal'}]},count);
   }
-  globalThis.JeyaSpace=Object.freeze({solve,modalResponses});
+  globalThis.JeyaSpace=Object.freeze({solve,modalResponses,elastic});
 })();

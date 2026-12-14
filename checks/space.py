@@ -77,7 +77,8 @@ def element(chord, width, depth, young, poisson):
     return stiffness, load, basis
 
 
-def reference(model, loads):
+def assemble(model, loads):
+    """Full frame matrices before imposing supports, shared by both static checks."""
     nodes = model["nodes"]
     xyz = {n["id"]: np.array([n[k] for k in "xyz"]) for n in nodes}
     count = 6*len(nodes)
@@ -98,6 +99,11 @@ def reference(model, loads):
         K[np.ix_(ix, ix)] += k
         rhs[ix] += shape @ q
         recovery[key] = (ix, k, shape @ q, basis, basis @ q, np.linalg.norm(delta))
+    return dofs, free, K, rhs, recovery
+
+
+def reference(model, loads):
+    dofs, free, K, rhs, recovery = assemble(model, loads)
     u = np.zeros_like(rhs)
     u[free] = linalg.solve(K[np.ix_(free, free)], rhs[free], assume_a="gen")
     reactions = K @ u - rhs
