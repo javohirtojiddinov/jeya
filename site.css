@@ -53,6 +53,7 @@ dialog.geo-work[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
 .geo-chart,.geo-sheet{border-radius:11px;overflow:auto;background:#f7faf9;box-shadow:var(--shadow)}
 .geo-chart>svg,.geo-sheet>svg{width:100%;height:auto;display:block;min-width:480px}
 .geo-sheet>svg{min-width:840px}
+.pt-preview>svg{min-width:0}
 .geo-table{overflow:auto}
 .geo-table table{width:100%;border-collapse:collapse;font-size:13px;white-space:nowrap}
 .geo-table th,.geo-table td{padding:11px 13px;text-align:right}
@@ -98,6 +99,13 @@ dialog.geo-work[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr) au
  .en-tabs button{width:100%;min-width:0}
  .geo-status{padding-block:4px}
 }
+.pt-strip{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 16px}
+.pt-strip button{padding:7px 12px;border:1px solid var(--edge);background:var(--surface)}
+.pt-strip button.geo-attn{color:var(--warning)}
+.pt-variants,.pt-issues{border:1px solid var(--edge);padding:14px 16px;background:var(--surface);margin:0 0 16px;border-radius:12px}
+.pt-variants{border-left:3px solid var(--accent)}
+.pt-issues{border-left:3px solid var(--warning);color:var(--warning)}
+#pt-form [data-site=compare]{width:100%}
 .geo-table a{color:var(--accent)}
 .geo-table td:has(a){width:95px}
 .geo-table:has(a) td:nth-child(2){white-space:normal;text-align:left;min-width:180px}

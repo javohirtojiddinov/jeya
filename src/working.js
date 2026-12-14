@@ -197,7 +197,7 @@
       text(15,252,meta.dense?'Zich joylarda belgilar qisqartirildi. O‘qlar jadvaliga qarang.':origin,3.1,muted,false,257);
     return {body:a,ratio};
   }
-  function padSection(report,g,frame){
+  function padSection(report,g,frame,rc){
     const {width,length,depth,thickness}=g.config,{cw,cd}=report.frame;
     const count=frame.pads.length,bad=frame.pads.filter(p=>p.status==='review').length;
     const r=scaleFor(width,depth,65,48),k=1000/r;
@@ -228,8 +228,8 @@
       pair(285,211,120,'Suv sathi, m',g.config.water==null?'Kiritilmagan':z(-g.config.water))+
       rect(285,218,120,37,apricot)+notes(288,225,114,[
         'Alohida tagliklar AR poydevoridan mustaqil variant.',
-        'Nol belgi shartli yer sathiga mos. Taglik armaturasi,',
-        'teshilish, sirpanish va ustun tuguni hisoblanmagan.',
+        rc?'Taglik armaturasi va bosib ezish uchun PT varaqlarini':'Nol belgi shartli yer sathiga mos. Taglik armaturasi,',
+        rc?'ko‘ring. Sirpanish va ustun tuguni tekshirilmagan.':'teshilish, sirpanish va ustun tuguni hisoblanmagan.',
         'Tagliklar ustma-ust tushsa, hajmlar ikki marta',
         'sanalishi mumkin. Kesimni muhandis aniqlashtiradi.'
       ],red);
@@ -307,13 +307,13 @@
       text(189,y+12,'1-qavat   /   '+main.count+' sterjen   /   '+tie.count+' xomut   /   Qadam ≤ '+fmt(f.spacing)+' mm',3.1,muted,false,215)+
       text(189,y+96,'Sterjen L = '+mm(main.each)+' mm    ·    Xomut L = '+mm(tie.each)+' mm    ·    '+detailNote,3.05,muted,false,215);
   }
-  function rebar(report,frame){
+  function rebar(report,frame,rc){
     const rows=frame.members.filter(m=>m.floor===1),col=rows.find(m=>m.kind==='column');
     const beam=rows.filter(m=>m.kind==='beam').reduce((a,b)=>a.length>=b.length?a:b);
     const draw=(m,y)=>details(m,frame.bars.filter(b=>b.memberId===m.id),report.frame,y);
     return draw(col,41)+draw(beam,148)+
       rect(15,247,390,9,apricot)+text(18,253,
-        'Modeldagi sterjen va xomut o‘qlari. Ankerlash, ilgaklar, bukish radiusi, ustma-ust ulash va chiqindi kiritilmagan. Taglik armaturasi hisoblanmagan.',3.1,red,true,382);
+        'Modeldagi sterjen va xomut o‘qlari. Ankerlash, ilgaklar, bukish radiusi, ustma-ust ulash va chiqindi kiritilmagan. '+(rc?'Tagliklar uchun PT varaqlarini ko‘ring.':'Taglik armaturasi hisoblanmagan.'),3.1,red,true,382);
   }
   function loc(id){
     const [,x,y]=id.match(/U(\d+)-(\d+)$/);
@@ -395,19 +395,19 @@
       put('Poydevorlar ro‘yxati','O‘qlar',body);
     }else put('O‘qlar koordinatalari','mm',body);
   }
-  function sheets(report,ground,projectName){
+  function sheets(report,ground,projectName,rc){
     const frame=geometry(report,ground),b=report.building,all=[];
     const fail=new Set(report.members.filter(v=>!v.design.currentOK).map(v=>v.id));
     const put=(title,caption,body)=>all.push({title,caption,body});
     const meta={dense:false};
     const foundation=plan(b,frame.pads,true,fail,meta);
-    put('Poydevor rejasi va kesimi','M '+scale(foundation.ratio),foundation.body+padSection(report,ground,frame));
+    put('Poydevor rejasi va kesimi','M '+scale(foundation.ratio),foundation.body+padSection(report,ground,frame,rc));
     for(let i=1;i<=b.floors;i++){
       const members=frame.members.filter(m=>m.floor===i),bars=frame.bars.filter(m=>m.floor===i);
       const level=plan(b,members,false,fail,meta);
       put(i+'-qavat · Karkas rejasi','M '+scale(level.ratio),level.body+levelPanel(report,members,bars,i,fail));
     }
-    put('Ustun va rigel armaturasi','Kesim va ko‘rinish',rebar(report,frame));
+    put('Ustun va rigel armaturasi','Kesim va ko‘rinish',rebar(report,frame,rc));
     barSchedules(report,frame,put);
     if(meta.dense)axisTable(report,frame,put);
     return all.map(({title,caption,body},i)=>{
@@ -415,5 +415,6 @@
       return {code,title,svg:stamp(b,projectName||'Nomsiz loyiha',title,code,i+1,all.length,caption,body)};
     });
   }
-  globalThis.JeyaWorking=Object.freeze({sheets,geometry});
+  const paper=Object.freeze({stamp,ink,green,muted,line,white,pale,red,apricot,blue,bar,clean,esc,n,fmt,mm,z,index,rect,seg,dot,poly,group,move,text,end,mid,heading,pair,notes,scaleFor,scale,dim,vert});
+  globalThis.JeyaWorking=Object.freeze({sheets,geometry,paper});
 })();

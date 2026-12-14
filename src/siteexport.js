@@ -4,7 +4,9 @@
   const escape=s=>String(s).toWellFormed().replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'})[c]);
   function sheets(v,name){
     const {report,ground,spectrum,review}=v;
-    return [...JeyaWorking.sheets(report,ground,name),...JeyaSitePages.sheets(report,ground,spectrum,review,name)];
+    return [...JeyaWorking.sheets(report,ground,name,v.rc),
+      ...JeyaSitePages.sheets(report,ground,spectrum,review,name,v.rc),
+      ...(v.rc?JeyaPadPages.sheets(v,name):[])];
   }
   function html(pages,name){
     return '<!doctype html><html lang="uz"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+
@@ -13,6 +15,51 @@
       'article>svg{width:100%;height:auto;display:block}@media print{article,body{margin:0;background:white;box-shadow:none}article{break-inside:avoid;width:420mm}'+
       'article>svg{width:420mm;height:297mm}article+article{break-before:page}}</style><body>'+
       pages.map(s=>'<article>'+s.svg+'</article>').join('')+'</body></html>';
+  }
+  // Preserve the original V columns. Append pad-only fields for studies that
+  // include RC, without reusing the drift, displacements or service forces.
+  const padFields={
+    combo:'Kombinatsiya',coefG:'G koeff.',coefQ:'Q koeff.',coefX:'X koeff.',coefY:'Y koeff.',
+    contact:'To‘liq tutashuv',force:'F (kN)',mx:'Kontur Mx (kN·m)',my:'Kontur My (kN·m)',
+    tau:'τ (MPa)',punch:'Bosib ezish nisbati',controlP:'Bosib ezishni belgilovchi yuk',
+    v:'V (kN/m)',shear:'Kesilish nisbati',controlV:'Kesilishni belgilovchi yuk',
+    inclined:'Qiya kesim nisbati',inclinedAxis:'Qiya kesim yo‘nalishi',critical:'Qiya kesim c (m)',
+    controlI:'Qiya kesimni belgilovchi yuk',strut:'Siqilgan tasma nisbati',controlS:'Tasmani belgilovchi yuk',
+    xb:'X past (kN·m/m)',yb:'Y past (kN·m/m)',xt:'X tepa (kN·m/m)',yt:'Y tepa (kN·m/m)',
+    service:'Xizmat yuki',draw:'Sterjenlar chizildi',axis:'Yo‘nalish',face:'To‘r',depth:'Ishchi balandlik (mm)',
+    moment:'Talab M (kN·m/m)',capacity:'Qarshilik M (kN·m/m)',required:'Talab As (mm²/m)',
+    provided:'Tanlangan As (mm²/m)',dia:'Diametr (mm)',spacing:'Qadam (mm)',count:'Soni (dona)',
+    length:'Bitta sterjen (m)',mass:'Po‘lat massasi (kg)',anchor:'Ankerlash talabi (mm)',available:'Mavjud uzunlik (mm)'
+  };
+  function padRows(v,add){
+    const {rc,report}=v,yes=x=>x==null?null:x?'Ha':'Yo‘q';
+    const input=(data,units)=>{
+      for(const [id,unit] of Object.entries(units))add({type:'PT · kirish',id,unit,value:data[id]});
+    };
+    add({type:'PT · kirish',id:'blinding',name:'Beton tayyorlov qatlami',value:yes(rc.config.blinding)});
+    input(rc.config,{cover:'mm',dia:'mm',pitch:'mm',minRatio:'ulush',rbt:'MPa',xiLimit:'ulush',shearLimit:'MPa'});
+    input(report.params,{fcd:'MPa',fyd:'MPa',density:'kN/m³'});
+    input(report.frame,{cw:'m',cd:'m'});
+    for(const [id,unit] of Object.entries({dx:'mm',dy:'mm',d:'mm',ux:'m',uy:'m'}))
+      add({type:'PT · kontur',id,unit,value:rc[id]});
+    add({type:'PT · jami',name:'Chizilgan tagliklar',value:rc.drawn,unit:'dona',count:rc.bars,mass:rc.mass,
+      source:'Faqat chizilgan to‘g‘ri sterjenlar. Qo‘shimcha ilgak va ulashlar kiritilmagan.'});
+    const combos=new Map(report.combos.map(c=>[c.id,c]));
+    for(const c of combos.values())
+      add({type:'PT · yuk',combo:c.id,coefG:c.G,coefQ:c.Q,coefX:c.X,coefY:c.Y});
+    for(const p of rc.pads){
+      const tag={id:p.id,name:p.label};
+      add({...tag,type:'PT · natija',x:p.x,y:p.y,source:p.issues.join(' '),
+        service:p.serviceOK?'Kiritilgan chegaralarda':'Tekshiring',draw:yes(p.draw),
+        punch:p.punch,shear:p.shear,controlP:p.controlP,controlV:p.controlV,
+        inclined:p.inclined,controlI:p.controlI,strut:p.strut,controlS:p.controlS,mass:p.draw?p.mass:null});
+      for(const c of p.cases){
+        const [rx,ry,rz,rmx,rmy,rmz]=combos.get(c.id).reactions[p.id];
+        add({...c,...tag,type:'PT · hisob',combo:c.id,contact:yes(c.contact),rx,ry,rz,rmx,rmy,rmz});
+      }
+      if(p.draw)for(const bar of p.lines)add({...bar,...tag,type:'PT · armatura',source:bar.key.toUpperCase(),
+        face:bar.face==='bottom'?'Pastki':'Yuqori'});
+    }
   }
   // A single typed table. User-entered strings are emitted as inert Excel text.
   function csv(v){
@@ -34,6 +81,7 @@
       period:'T (s)',sa:'Sa (g)',wi:'Wi',massX:'X massa (%)',massY:'Y massa (%)',z:'Sath (m)',
       vx:'Vx (kN)',vy:'Vy (kN)',ux:'ux (mm)',uy:'uy (mm)',dx:'Δx/h (%)',dy:'Δy/h (%)',
       rx:'Rx (kN)',ry:'Ry (kN)',rz:'Rz (kN)',rmx:'RMx (kN·m)',rmy:'RMy (kN·m)',rmz:'RMz (kN·m)'};
+    if(v.rc)Object.assign(names,padFields);
     const keys=Object.keys(names),rows=[],add=o=>rows.push(keys.map(k=>cell(o[k])).join(';'));
     add(names);
     add({type:'Maydon',name:r.site,source:'Eskiz. Qurilish uchun yaroqsiz. Spektral maksimumlar alohida, ishorasiz.'});
@@ -50,6 +98,7 @@
       add({...p,type:'Poydevor',name:p.label,source:p.issues.join(' ')||'G + λQ',c1,c2,c3,c4,rx,ry,rz,rmx,rmy,rmz});
       p.contributions.forEach((x,i)=>add({type:'Cho‘kish',id:p.label,name:g.config.layers[i].name,value:x,unit:'mm'}));
     }
+    if(v.rc)padRows(v,add);
     for(const [period,sa] of s.config.points)add({type:'T Sa',period,sa});
     s.modes.forEach((m,i)=>add({...m,type:'Shakl',id:m.index,massX:m.massX*100,massY:m.massY*100,vx:m.baseX,vy:m.baseY,wi:r.factors[i]?.value}));
     for(const l of s.levels)add({...l,type:'Qavat',id:l.floor,dx:l.driftX*100,dy:l.driftY*100});
@@ -61,11 +110,46 @@
 
   // Separate analysis alternative. Building-local axes in metres, CAD Y up.
   // Preserve true bar Z coordinates. Every line is linked to its source by XDATA.
+  const matLayers={xb:30,yb:40,xt:150,yt:160};
+  function padSteel(rc,pads,line,mark){
+    const same=(a,b)=>Math.abs(a-b)<1e-8,cover=rc.config.cover/1000;
+    const check=ok=>{if(!ok)throw Error('Taglik va armatura ma’lumotlari mos emas. Hisobni yangilang.')};
+    check(rc.pads.length===pads.length);
+    for(const [i,p] of rc.pads.entries()){
+      const t=pads[i];
+      check(p.id===t.id&&p.label===t.label&&same(p.x,t.x)&&same(p.y,t.y));
+      if(!p.draw||!p.serviceOK)mark(p.label+' / '+(p.draw?'XIZMAT !':'PT STOP'),
+        [p.x,p.y-t.depth*.33,0],Math.min(.13,t.width*.095),'PT_REVIEW');
+      if(!p.draw)continue;
+      check(p.lines.length===4&&new Set(p.lines.map(b=>b.key)).size===4);
+      for(const bar of p.lines){
+        const {key,count,dia,z,length}=bar,step=bar.spacing/1000;
+        const xBar=bar.axis==='X',bottom=bar.face==='bottom';
+        const offset=cover+dia/2000,level=offset+(xBar?0:dia/1000);
+        const span=xBar?t.width:t.depth,across=xBar?t.depth:t.width;
+        // Recheck the physical extents against the current pad. Bar ends
+        // stop at clear cover. First and last bar axes include the radius.
+        check(Object.hasOwn(matLayers,key)&&key===(xBar?'x':'y')+(bottom?'b':'t')&&
+          Number.isInteger(count)&&count>=2&&step>0&&dia===rc.config.dia&&length>0&&
+          same(length+2*cover,span)&&same((count-1)*step+2*offset,across)&&
+          same(z,t.bottom+(bottom?level:t.height-level)));
+        for(let j=0;j<count;j++){
+          const delta=(j-(count-1)/2)*step,dx=xBar?length/2:0,dy=xBar?0:length/2;
+          const x=p.x+(xBar?0:delta),y=p.y+(xBar?delta:0);
+          line('PT_'+key.toUpperCase(),[x-dx,y-dy,z],[x+dx,y+dy,z],p.id,dia,key.toUpperCase()+'-'+(j+1));
+        }
+      }
+    }
+  }
   function dxf(v){
     const {report:r,ground:g}=v,{pads,members,bars}=JeyaWorking.geometry(r,g);
     const {width:w,depth:h,floors,levelHeight}=r.building;
     const chunks=[],put=(...a)=>chunks.push(a.join('\r\n'));
     const layers=[['0',7],['KR_GRID',8],['KR_PAD',3],['KR_STEM',4],['KR_REVIEW',1],['KR_MARK',7]];
+    if(v.rc){
+      layers.push(['PT_REVIEW',1]);
+      for(const [mat,color] of Object.entries(matLayers))layers.push(['PT_'+mat.toUpperCase(),-color]);
+    }
     const group=f=>'KR_'+String(f).padStart(2,'0');
     for(let f=1;f<=floors;f++)for(const [key,color] of [['COLUMN',3],['BEAM',5],['BAR',30],['TIE',32]])
       layers.push([group(f)+'_'+key,key==='BAR'||key==='TIE'?-color:color]);
@@ -93,12 +177,12 @@
     for(const [id,name] of blocks)put(0,'BLOCK',5,next(),330,id,100,'AcDbEntity',8,'0',100,'AcDbBlockBegin',
       2,name,70,0,10,0,20,0,30,0,3,name,1,'',0,'ENDBLK',5,next(),330,id,100,'AcDbEntity',8,'0',100,'AcDbBlockEnd');
     put(0,'ENDSEC',0,'SECTION',2,'ENTITIES');
-    function line(layer,a,b,id,diameter){
+    function line(layer,a,b,id,diameter,barId){
       put(0,'LINE',5,next(),330,6,100,'AcDbEntity',8,layer,100,'AcDbLine',...pos(10,a),...pos(11,b),
-        1001,'JEYA',1000,id,...(diameter?[1040,num(diameter/1000)]:[]));
+        1001,'JEYA',1000,id,...(diameter?[1040,num(diameter/1000)]:[]),...(barId?[1000,barId]:[]));
     }
-    function mark(t,pt,height=.14){
-      put(0,'TEXT',5,next(),330,6,100,'AcDbEntity',8,'KR_MARK',100,'AcDbText',...pos(10,pt),
+    function mark(t,pt,height=.14,layer='KR_MARK'){
+      put(0,'TEXT',5,next(),330,6,100,'AcDbEntity',8,layer,100,'AcDbText',...pos(10,pt),
         40,num(height),1,t,7,'Standard',72,1,...pos(11,pt),100,'AcDbText',73,2);
     }
     function box(layer,ring,z,d,id){
@@ -116,6 +200,7 @@
       box('KR_STEM',t.stem,t.stemBottom,t.stemHeight,t.id);
       mark(t.label+(t.status==='review'?' !':''),[t.x,t.y+t.depth*.33,0],Math.min(.18,t.width*.12));
     }
+    if(v.rc)padSteel(v.rc,pads,line,mark);
     for(const m of members)box(group(m.floor)+'_'+m.kind.toUpperCase(),m.points,m.z,m.height,m.id);
     for(const b of bars)for(const p of b.paths)for(let i=1;i<p.length;i++)
       line(group(b.floor)+(b.role==='main'?'_BAR':'_TIE'),p[i-1],p[i],b.memberId,b.dia);

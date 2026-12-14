@@ -197,7 +197,7 @@
     add('Muhandislik geologiyasi','Grunt kesimi',body);
     more(add,'Grunt qatlamlari',columns,rows.slice(7));
   }
-  function pads(g,add){
+  function pads(g,add,rc){
     const p=g.config,review=g.pads.filter(a=>a.status!=='within').length;
     const columns=[['Taglik',22],['Tayanch',34],['N, kN',26],['Mx, kN·m',28],['My, kN·m',28],['ex, mm',23],['ey, mm',23],
       ['qmin, kPa',29],['qmax, kPa',29],['R, kPa',22],['qmax / R',27],['s, mm',25],['Holat',40]];
@@ -221,7 +221,7 @@
           'N — taglik sathidagi samarali tik kuch. Mx va My uchun gorizontal reaksiyalarning yelkasi hisobga olindi. ex va ey — natijaviy kuchning markazdan siljishi.',
           'To‘liq kontakt bo‘lmasa bosim va cho‘kish keltirilmaydi. Chiziqcha qiymat yo‘qligini bildiradi. Tekshirilgan chegaralar qmax ≤ R va s ≤ '+unit(p.limit,'mm',3)+'.',
           'Cho‘kish qatlamlar bo‘yicha taxminiy baholandi. Sof bosimning chuqurlik bo‘yicha tarqalishida ikki vertikal birlikka bir gorizontal birlik olindi.',
-          'Poydevor tagligining egilishi, teshib o‘tilishi, sirpanishi, zaminning seysmik holati va o‘zaro ta’sir alohida tekshirilishi zarur.'
+          rc?'Taglik egilishi va bosib ezish uchun PT varaqlarini ko‘ring. Sirpanish hamda zamin va bino o‘zaro ta’sirini alohida tekshiring.':'Poydevor tagligining egilishi, teshib o‘tilishi, sirpanishi, zaminning seysmik holati va o‘zaro ta’sir alohida tekshirilishi zarur.'
         ])+rect(15,256,390,12,amber)+text(19,263.5,'Xizmat yuki ostidagi natijalar taglikning yakuniy o‘lchamlari yoki armaturasi uchun tasdiq bermaydi.',3.6,warn,true,380);
       add('Alohida poydevorlar hisobi','Xizmat yuklari',body);
     });
@@ -366,17 +366,17 @@
     });
   }
 
-  function sheets(report,ground,seismic,review,projectName){
+  function sheets(report,ground,seismic,review,projectName,rc){
     const pages=[],fullName=[clean(projectName),clean(review.site)].filter(Boolean).join(' · ')||'Nomsiz loyiha';
     const name=width(fullName)<68?fullName:width(clean(projectName))<68&&clean(projectName)||'Loyiha nomi hisob qaydlarida';
     const add=(title,group,body)=>pages.push(sheet('H-'+code(pages.length+1),title,group,name,body));
     geology(ground,review,add);
-    pads(ground,add);
+    pads(ground,add,rc);
     response(seismic,review,add);
     modes(seismic,add);
     factors(review,add);
     const warnings=[];
-    for(const [part,items] of [['Me’yorlar',review.notes],['Karkas',report.warnings],['Zamin',ground.warnings],['Spektr',seismic.warnings]])
+    for(const [part,items] of [['Me’yorlar',review.notes],['Karkas',report.warnings],['Zamin',ground.warnings],['Spektr',seismic.warnings],['Taglik RC',rc?.warnings]])
       for(const msg of items||[])warnings.push([part,msg]);
     if(!review.region||!review.soil){
       if(!warnings.some(([,msg])=>/W[iᵢ].*tanlanmagan/.test(msg)))

@@ -17,7 +17,7 @@
   const chart=s=>'<div class="geo-chart">'+s+'</div>';
   const table=(titles,rows)=>'<div class="geo-table"><table><thead><tr>'+titles.map(t=>'<th>'+t+'</th>').join('')+
     '</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
-  const tabs={soil:'Geologiya',foundation:'Poydevor',spectrum:'Spektr',standards:'Me’yorlar',drawings:'Chizmalar'};
+  const tabs={soil:'Geologiya',foundation:'Poydevor',rc:'Taglik armaturasi',spectrum:'Spektr',standards:'Me’yorlar',drawings:'Chizmalar'};
   const layerFields={thickness:'Qalinlik, m',gamma:'γ, kN/m³',gammaSat:'γsat, kN/m³',modulus:'M, MPa',bearing:'Ruxsat, kPa'};
   const footing={width:'Eni X, m',length:'Uzunligi Y, m',depth:'Taglik chuqurligi, m',thickness:'Plita qalinligi, m',liveFactor:'Q ulushi λ',limit:'Cho‘kish limiti, mm'};
   const pointText=points=>points.map(v=>v.join('  ')).join('\n');
@@ -39,6 +39,55 @@
       <button type="button" data-site="remove" data-index="${i}" aria-label="${i+1}-qatlamni o‘chirish" ${list.length===1?'disabled':''}>${icon('Trash2')}</button></div>
       <div class="geo-pair">${Object.entries(layerFields).map(([k,t])=>field('l'+i+k,t,l[k])).join('')}</div></fieldset>`).join('');
   }
+  function concreteForm(s){
+    const c=s.rc||JeyaPadRC.defaults();
+    return `<div data-pane="rc"><h3>Taglik armaturasi</h3>
+      ${select('rcEnabled','Temir-beton hisobi',option(0,'O‘chiq',s.rc?1:0)+option(1,'Hisobga kiritish',s.rc?1:0))}
+      <div id="pt-form" ${s.rc?'':'hidden'}>
+      ${select('blinding','Taglik ostida beton tayyorlov',option(1,'Bor',+c.blinding)+option(0,'Yo‘q',+c.blinding))}
+      <div class="geo-pair">
+      ${field('rcCover','Himoya qatlami, mm',c.cover)}
+      ${select('rcDia','Sterjen, mm',JeyaPadRC.diameters.map(n=>option(n,'Ø '+n,c.dia)).join(''))}
+      ${field('rcPitch','Eng katta qadam, mm',c.pitch)}
+      ${field('rcRatio','Minimal ulush, %',+(100*c.minRatio).toPrecision(13))}
+      ${field('rcRbt','Beton Rbt, MPa',c.rbt)}
+      ${field('rcXi','Siqilish chegarasi ξ',c.xiLimit)}</div>
+      ${field('rcShear','d masofadagi kesilish mezoni, MPa',c.shearLimit)}
+      ${btn('compare','Variantlarni solishtirish','Layers','secondary')}
+      ${note('Solishtirishda ikki tomon 50 mm qadam bilan 600 mm gacha kattalashtiriladi. Birinchi mos o‘lchamdagi diametrlar po‘lat massasi bo‘yicha tartiblanadi.')}
+      ${note('Qalinlikni Poydevor oynasida, beton va po‘latning hisobiy mustahkamligini Hisob oynasida sozlang. Parametrlarni loyiha bo‘yicha tekshiring.')}
+      </div>${note('Og‘ir betondan tayyorlangan, markaziy ustunli, teshiksiz alohida taglik. Yuqori va pastki to‘rlar uchun davriy profilli sterjenlar ishlatiladi.')}</div>`;
+  }
+  const ratio=x=>x==null?'—':'<span'+(x>1?' class="geo-attn"':'')+'>'+fmt(x,3)+'</span>';
+  function comparison(rows){
+    if(!rows)return '';
+    if(!rows.length)return note('Bu oraliqda barcha tagliklar uchun mos variant topilmadi. Yuklar, geometriya va grunt ma’lumotlarini tekshiring.');
+    const r=rows[0];
+    return '<div class="pt-variants"><h3>Sinov variantlari · '+fmt(r.width,3)+' × '+fmt(r.length,3)+' m</h3>'+
+      note('Eng katta xizmat bosimi '+fmt(r.pressure)+' kPa · Cho‘kish '+fmt(r.settlement)+' mm. Tanlasangiz, o‘lcham va diametr barcha tagliklar uchun qoralamada qayta hisoblanadi.')+
+      table(['Sterjen','Soni','Po‘lat, kg','Bosib ezish','Tanlash'],rows.map((e,i)=>['Ø'+e.dia,e.bars,fmt(e.mass),ratio(e.punch),
+        '<button type="button" class="secondary" data-site="trial" data-index="'+i+'">Qo‘llash</button>']))+'</div>';
+  }
+  function concrete(v,selected,rows){
+    if(!v.rc)return note('Hisobni boshlash uchun «Hisobga kiritish» ni tanlang va «Hisoblash» ni bosing. Avvalgi taglik va karkas parametrlari ishlatiladi.');
+    const {pads,drawn,mass,bars,config,dx,dy,combinations}=v.rc;
+    const p=pads.find(z=>z.id===selected)||pads[0],g=v.ground.config;
+    return comparison(rows)+cards(stat('Chizilgan tagliklar',drawn+' / '+pads.length,drawn!==pads.length),
+        stat('Kombinatsiyalar',combinations),stat('Sterjenlar',bars+' dona'),stat('Chizilgan po‘lat',fmt(mass,1)+' kg'))+
+      '<div class="pt-strip" aria-label="Tayanchlar">'+pads.map(e=>'<button type="button" data-pad="'+e.id+'" aria-pressed="'+(p.id===e.id)+'" class="'+(e.draw?'':'geo-attn')+'">'+e.label+(e.draw?'':' !')+'</button>').join('')+'</div>'+
+      '<div class="geo-page-head"><b>'+p.label+' · '+fmt(g.width,3)+' × '+fmt(g.length,3)+' × '+fmt(g.thickness,3)+' m</b>'+
+      btn('ptpage','PT varaqlari','FileImage','secondary')+'</div>'+
+      (p.issues.length?'<div class="pt-issues"><b>Armatura chiqarilmadi</b>'+p.issues.map(t=>note(esc(t))).join('')+'</div>':'')+
+      '<div class="geo-chart pt-preview">'+JeyaPadPages.detail(v,p)+'</div>'+
+      '<h3>Hisobiy talabning chegaraga nisbati</h3>'+
+      cards(...[['Bosib ezish',p.punch,p.controlP],['Kesilish · d',p.shear,p.controlV],['Qiya kesim',p.inclined,p.controlI],['Siqilgan tasma',p.strut,p.controlS]].map(([name,value,id])=>stat(name+(id?' · '+esc(id):''),ratio(value),value>1)))+
+      note('1 dan katta nisbat mezondan oshganini bildiradi. Ishchi balandliklar X bo‘yicha '+fmt(dx)+' mm va Y bo‘yicha '+fmt(dy)+' mm. Beton fcd = '+fmt(v.report.params.fcd)+' MPa, po‘lat fyd = '+fmt(v.report.params.fyd)+' MPa.')+
+      (p.draw?'<h3>To‘rlar · Ø'+config.dia+' mm</h3>'+
+      table(['To‘r','Soni','Qadam, mm','M, kN·m/m','As talab, mm²/m','As tanlov, mm²/m','Anker / joy, mm','Massa, kg'],p.lines.map(l=>[(l.face==='bottom'?'Pastki ':'Yuqori ')+l.axis,l.count,fmt(l.spacing,1),fmt(l.moment),fmt(l.required,1),fmt(l.provided,1),fmt(l.anchor,1)+' / '+fmt(l.available,1),fmt(l.mass)])):'')+
+      (p.cases.length?'<h3>Kombinatsiyalar · '+p.label+'</h3>'+
+        table(['Belgi','q min, kPa','q max, kPa','F, kN','Mx, kN·m','My, kN·m','τ, MPa','Bosib ezish','Qiya kesim'],p.cases.map(a=>[esc(a.id),fmt(a.qmin),fmt(a.qmax),fmt(a.force),fmt(a.mx),fmt(a.my),fmt(a.tau,3),ratio(a.punch),ratio(a.inclined)])):'')+
+      note('Karkasning ishorali kuchlari asosida hisoblandi. Spektral maksimumlar qo‘shilmaydi. Xizmat bosimi uchun «Poydevor» bo‘limiga o‘ting.');
+  }
   function panel(s){
     const g=s.ground,p=s.spectrum;
     return `<div data-pane="soil"><h3>Geologik kesim</h3>${field('site','Maydon yoki quduq',s.site,160)}
@@ -49,6 +98,7 @@
       ${note('Barcha ustunlar uchun bitta to‘g‘ri to‘rtburchak taglik turi ishlatiladi. Chuqurlik yer sathidan taglikning pastigacha o‘lchanadi.')}
       <h3>Xizmat yuklari</h3>${note('Tayanch reaksiyalari G + λQ orqali olinadi. Yuk va beton og‘irligini «Muhandislik → Hisob» bo‘limida tahrirlang.')}
       ${note('Alohida taglik varianti AR modelidagi poydevorni o‘zgartirmaydi. Seysmik maksimumlar bu hisobga qo‘shilmaydi.')}</div>
+      ${concreteForm(s)}
       <div data-pane="spectrum"><h3>Elastik javob spektri</h3>${field('spectrumSource','Spektr manbasi va sanasi',s.spectrumSource,160)}
       <div class="geo-pair">${select('method','Birlashtirish',['CQC','SRSS'].map(k=>option(k,k,p.method)).join(''))}
       ${field('count','Shakllar soni',p.count)}${field('damping','So‘nish, %',+(p.damping*100).toPrecision(14))}${field('target','Massa qamrovi, %',+(p.target*100).toPrecision(14))}</div>
@@ -102,7 +152,7 @@
       table(['Belgi','N, kN','Mx, kN·m','My, kN·m','q min, kPa','q max, kPa','s, mm','Holat'],g.pads.map(t=>[
         `<button type="button" data-pad="${t.id}" aria-pressed="${t.id===active.id}">${t.label}</button>`,...[t.N,t.Mx,t.My,t.qmin,t.qmax,t.settlement].map(x=>fmt(x)),
         t.status==='within'?'Chegarada':'<b class="geo-attn">Tekshiring</b>']))+
-      note('2V:1H usulida taxminiy cho‘kish. Sirpanish, teshib o‘tish, gruntning chegaraviy qarshiligi va taglik armaturasi hisoblanmagan.');
+      note('2V:1H usulida taxminiy cho‘kish. Sirpanish va gruntning chegaraviy qarshiligi hisoblanmagan. '+(v.rc?'Bosib ezish va to‘rlar «Taglik armaturasi» bo‘limida.':'Temir-beton hisobi o‘chiq.'));
   }
   function response(v){
     const s=v.spectrum;
@@ -140,7 +190,7 @@
       <div class="geo-view"><div id="geo-message" hidden role="alert"></div><div id="geo-result"></div></div></div>
       <div class="geo-status"><span>Eskiz · Muhandis tekshiruvi zarur</span><span id="geo-state" role="status"></span></div>`;
     document.body.append(d);
-    let tab='soil',v=null,pages=null,index=0,selected='',count=s.ground.layers.length,dirty=false,pending=false;
+    let tab=s.rc?'rc':'soil',trial=null,v=null,pages=null,index=0,selected='',count=s.ground.layers.length,dirty=false,pending=false;
     const result=one('#geo-result'),fields=one('#geo-form'),status=one('#geo-state'),msg=one('#geo-message');
     const get=k=>fields.elements.namedItem(k),value=k=>get(k).value.trim();
     const num=k=>{const t=value(k);if(!t||!Number.isFinite(+t))throw Error('Sonli maydonlarni to‘ldiring.');return +t};
@@ -151,17 +201,21 @@
     function read(){
       return {site:value('site'),geologySource:value('geologySource'),spectrumSource:value('spectrumSource'),
         region:num('region'),soil:num('soil'),checks:[...marked],
+        ...(num('rcEnabled')?{rc:{blinding:!!num('blinding'),cover:num('rcCover'),dia:num('rcDia'),pitch:num('rcPitch'),
+          minRatio:num('rcRatio')/100,rbt:num('rcRbt'),xiLimit:num('rcXi'),shearLimit:num('rcShear')}}:{}),
         ground:{...s.ground,water:num('water'),layers:readLayers(true),...Object.fromEntries(Object.keys(footing).map(k=>[k,num(k)]))},
         spectrum:{...s.spectrum,method:value('method'),damping:num('damping')/100,target:num('target')/100,count:num('count'),points:points(value('points'))}};
     }
     function controls(){
       for(const k of ['save','csv','dxf','html','zip'])button(k).disabled=!v||pending;
       button('run').disabled=pending;
+      button('compare').disabled=!v?.rc||pending;
+      one('#pt-form').hidden=value('rcEnabled')!=='1';
       button('add').disabled=count>=12;
       status.textContent=pending?'Fayl o‘qilmoqda':v?v.ground.pads.length+' tayanch · '+v.spectrum.config.method+' · '+v.spectrum.modes.length+' shakl':'Qayta hisoblang';
     }
     function invalidate(){
-      dirty=true;v=null;pages=null;index=0;msg.hidden=true;
+      dirty=true;trial=null;v=null;pages=null;index=0;msg.hidden=true;
       one('#geo-pages').innerHTML='';controls();
       result.innerHTML=note('Yangi natijalarni olish uchun «Hisoblash»ni bosing.');
     }
@@ -171,8 +225,11 @@
     function attempt(fn){try{fn()}catch(err){showError(err)}}
     function solve(){
       if(pending)return;
-      v=null;pages=null;msg.hidden=true;result.innerHTML='';one('#geo-pages').innerHTML='';controls();
-      v=JeyaSite.run(b,read());selected=(v.ground.pads.find(t=>t.status==='review')||v.ground.pads[0]).id;
+      trial=null;v=null;pages=null;msg.hidden=true;result.innerHTML='';one('#geo-pages').innerHTML='';controls();
+      v=JeyaSite.run(b,read());
+      selected=(v.rc?.pads.find(t=>!t.draw)||v.ground.pads.find(t=>t.status==='review')||
+        (v.rc?v.rc.pads.reduce((a,b)=>a.punch>=b.punch?a:b):v.ground.pads[0])).id;
+      one('.geo-view').scrollTop=0;
       controls();render();
     }
     function album(){
@@ -190,6 +247,7 @@
       let body;
       if(tab==='soil')body=geology(v.ground);
       if(tab==='foundation')body=foundation(v,selected);
+      if(tab==='rc')body=concrete(v,selected,trial);
       if(tab==='spectrum')body=response(v);
       if(tab==='drawings'){
         const list=album();
@@ -218,6 +276,19 @@
         count=list.length;one('#geo-layers').innerHTML=layers(list);invalidate();return;
       }
       if(!v||pending)return;
+      if(k==='compare'&&v.rc){
+        trial=JeyaPadRC.compare(v.report,v.ground,v.settings.rc);
+        one('.geo-view').scrollTop=0;render();return;
+      }
+      if(k==='trial'&&trial){
+        const a=trial[+el.dataset.index];
+        get('width').value=a.width;get('length').value=a.length;get('rcDia').value=a.dia;
+        invalidate();solve();return;
+      }
+      if(k==='ptpage'&&v.rc){
+        index=Math.max(0,album().findIndex(page=>page.code.startsWith('PT-')));
+        command('drawings');one('[data-sheet="'+index+'"]')?.scrollIntoView({block:'nearest'});return;
+      }
       if(k==='save'){onSave(v.settings);d.close();return}
       if(k==='zip')download(JeyaSiteExport.bundle(v,album(),projectName),'JEYA_KR.zip');
       if(k==='csv')download(JeyaSiteExport.csv(v),'JEYA_Zamin.csv','text/csv;charset=utf-8');
@@ -229,6 +300,7 @@
       if(e.target.id==='geo-search'||e.target.id==='geo-domain'){attempt(render);return}
       if(e.target.name)invalidate();
     };
+    get('rcEnabled').onchange=()=>{if(!pending)attempt(solve)};
     fields.onsubmit=e=>{e.preventDefault();if(tab!=='standards')attempt(solve)};
     one('#geo-domain').onchange=()=>attempt(render);
     one('#geo-import').onchange=async e=>{

@@ -5,14 +5,15 @@
   const requireValue=(ok,msg)=>{if(!ok)throw new RangeError(msg)};
   const text=(s,n)=>typeof s==='string'&&s.length<=n&&!/[\x00-\x1f\x7f]/.test(s);
   const descriptions={site:'Maydon',geologySource:'Geologiya hisoboti',spectrumSource:'Spektr manbasi',
-    region:'Mintaqa indeksi',soil:'Seysmik grunt toifasi',checks:'O‘qilgan hujjatlar',ground:'Zamin va poydevor',spectrum:'Javob spektri'};
+    region:'Mintaqa indeksi',soil:'Seysmik grunt toifasi',checks:'O‘qilgan hujjatlar',ground:'Zamin va poydevor',spectrum:'Javob spektri',rc:'Taglik armaturasi'};
   function defaults(){
     return {site:'',geologySource:'',spectrumSource:'',region:0,soil:0,checks:[],
       ground:JeyaGround.defaults(),spectrum:JeyaSpectrum.defaults()};
   }
   function validate(s){
-    requireValue(s&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).length===Object.keys(descriptions).length&&
-      Object.keys(descriptions).every(k=>Object.hasOwn(s,k)),'Zamin va spektr sozlamalari to‘liq emas yoki ortiqcha maydon bor.');
+    requireValue(s&&typeof s==='object'&&!Array.isArray(s)&&Object.keys(s).every(k=>Object.hasOwn(descriptions,k))&&
+      Object.keys(descriptions).every(k=>k==='rc'||Object.hasOwn(s,k)),'Zamin va spektr sozlamalari to‘liq emas yoki ortiqcha maydon bor.');
+    if(Object.hasOwn(s,'rc'))JeyaPadRC.validate(s.rc);
     requireValue([s.site,s.geologySource,s.spectrumSource].every(v=>text(v,160)),
       'Maydon nomi va manbalarni bir qatorda 160 belgigacha kiriting.');
     requireValue([0,1,2,3,4].includes(s.region)&&[0,1,2,3].includes(s.soil),'Mintaqa va grunt toifasini tekshiring.');
@@ -106,8 +107,9 @@
     if(!s.region||!s.soil)notes.push('Wi uchun mintaqa va grunt toifasi tanlanmagan.');
     const factors=s.region&&s.soil?spectrum.modes.map(m=>({index:m.index,period:m.period,...coefficient(m.period,s.region,s.soil)})):[];
     review.notes=notes;review.factors=factors;
-    const warnings=[...new Set([...notes,...ground.warnings,...spectrum.warnings,...report.warnings])];
-    return {report,ground,spectrum,review,warnings,settings:s};
+    const rc=s.rc?JeyaPadRC.run(report,ground,s.rc):null;
+    const warnings=[...new Set([...(rc?.warnings||[]),...notes,...ground.warnings,...spectrum.warnings,...report.warnings])];
+    return {report,ground,spectrum,review,warnings,settings:s,rc};
   }
   function demo(){
     const project=JeyaEngineering.demo(),e=project.cad[1][0].arch.engineering;
@@ -118,5 +120,13 @@
     JeyaArchCheck.validate(project.cad[1][0]);
     return project;
   }
-  globalThis.JeyaSite=Object.freeze({defaults,validate,changes,coefficient,run,demo});
+  function padDemo(){
+    const p=demo(),b=p.cad[1][0],s=b.arch.engineering.siteStudy;
+    p.name='Chinor · Taglik armaturasi';
+    s.ground.width=s.ground.length=2.3;
+    s.rc=JeyaPadRC.defaults();
+    JeyaArchCheck.validate(b);
+    return p;
+  }
+  globalThis.JeyaSite=Object.freeze({defaults,validate,changes,coefficient,run,demo,padDemo});
 })();
