@@ -39,7 +39,7 @@ Karkasning umumiy to‘ri bino mahalliy o‘qlarida olinadi. Z yuqoriga, X va Y 
 
 Tugun massasi W / 9,80665 bo‘yicha kN·s²/m da olinadi. Faqat gorizontal ikki siljish inersiyasi mavjud. Vertikal va burilish erkinliklari bikrlik yechimida saqlanadi. B matritsasi gorizontal erkinliklarga massalarning kvadrat ildizlarini joylashtiradi. Bᵀ K⁻¹ B ning eng katta xos qiymatlari 1/ω² ga teng. T = 2π/ω. Ortogonallik va xos vektorlar qoldig‘i tekshiriladi. Dastlabki oltitagacha shakl uchun davr, chastota va har yo‘nalishdagi samarali massa ulushi chiqadi.
 
-Tebranish davrlari Cs ni belgilamaydi. Javob spektri, shakllarni SRSS yoki CQC bilan birlashtirish, vertikal seysmik ta’sir, tasodifiy ekssentrisitet va vaqt bo‘yicha dinamik tahlil kiritilmagan.
+Tebranish davrlari Cs ni belgilamaydi. Javob spektri va SRSS yoki CQC birlashtirish [Zamin va spektr](ZAMIN.md) oynasida alohida bajariladi. Vertikal seysmik ta’sir, tasodifiy ekssentrisitet va vaqt bo‘yicha dinamik tahlil kiritilmagan.
 
 ## Ichki kuchlar va armatura
 

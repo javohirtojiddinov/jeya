@@ -50,9 +50,19 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 - [x] JEYA JSON v5, A3 va CSV, NumPy va SciPy orqali mustaqil solishtirish.
 - [ ] Haqiqiy loyiha, mustaqil hisob dasturi, Chrome va Edge bilan qabul sinovlari. O‘zbekiston me’yorlari, hudud ma’lumotlari va hisob sxemasini mutaxassis bilan tasdiqlash.
 - [ ] Qavat va element bo‘yicha alohida yuklar, shamol, qor, plita, diafragma, zamin va poydevorning birgalikdagi ishlashi, tugun bikrligi, darz va ikkinchi tartib ta’siri.
-- [ ] Javob spektri, modal birlashtirish, massa yetarliligi va tasodifiy ekssentrisitet. Qiya kesimlar, buralish, egilish, ustuvorlik, tugunlar, ankerlash, armatura spetsifikatsiyasi va seysmik detallashtirish.
+- [ ] Tasodifiy ekssentrisitet, vertikal seysmik ta’sir va spektral hisobni me’yoriy birikmalarga bog‘lash. Qiya kesimlar, buralish, egilish, ustuvorlik, tugunlar, ankerlash, armatura spetsifikatsiyasi va seysmik detallashtirish.
 
-## V. Tashkilot va hamkorlik
+## V. Zamin, spektr va konstruktiv chizmalar
+
+- [x] LexUZ bo‘yicha 10 ta ShNQ va bekor qilingan 6 ta QMQ, 139 ta qo‘shimcha katalog kodi. Lotin va kirill yozuvida qidiruv, o‘qilgan hujjatlar va tekshiruv qaydlari.
+- [x] 1–12 ta grunt qatlami, yer osti suvi, alohida tagliklar uchun xizmat yukida kontakt bosimi va 2V:1H usulida taxminiy cho‘kish.
+- [x] Sa jadvali, X va Y bo‘yicha 48 tagacha tebranish shakli, massa qamrovi, CQC va SRSS, qavatlararo siljishlar va alohida Wᵢ jadvali.
+- [x] A3 uchun KR va hisob varaqlari, alohida DXF, SVG, CSV, ZIP, tahrirlanadigan JSON v6. NumPy va SciPy bilan mustaqil hisob.
+- [ ] Me’yorlar tahrirlarini kuzatish, hududga bog‘langan spektr, akselerogramma, reduksiya va maxsus yuk birikmalari. Mustaqil nazorat modeli va muhandis tasdig‘i.
+- [ ] Bir nechta quduq, o‘zgaruvchan qatlamlar, zaminning chegaraviy qarshiligi, qo‘shni tagliklar va grunt bilan o‘zaro ta’sir. Teshib o‘tish, taglik armaturasi, tugunlar, kesish va bukish jadvallari.
+- [ ] Ishchi chizmalarni AR va IFC bilan muvofiqlashtirish, haqiqiy obyekt bo‘yicha qabul sinovlari va tasdiqlangan chiqarish jarayoni.
+
+## VI. Tashkilot va hamkorlik
 
 - [ ] Buyurtmachi, rahbar, mutaxassis va administrator huquqlari. Serverda avtorizatsiya, versiyalar to‘qnashuvini hal etish, audit, himoyalangan arxiv va zaxiradan tiklash sinovi.
 - [ ] Katta GIS hududlari, dasturlararo almashinuv, navbatdagi hisoblar va ixtisoslashgan AI agentlarini orkestratsiya qilish. Maxfiy materiallarni ulashdan oldin ruxsat va ma’lumot chegaralarini aniqlash.

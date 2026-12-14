@@ -2,11 +2,26 @@
 
 JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
-**IV bosqich · Karkas hisobi.** Model ustun va rigellar uchun chiziqli elastik tahlil, yuk kombinatsiyalari, ekvivalent statik seysmik kuchlar, tebranish davrlari va bo‘ylama armaturaning dastlabki tanlovini bajaradi. **Qurilish uchun yaroqsiz.** Namuna hududga, gruntga yoki O‘zbekiston me’yorlariga moslab tasdiqlanmagan.
+## V bosqich · Zamin va spektr
+
+[JEYA-Zamin.zip ni yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Zamin.zip) · [Hisob usullari, manbalar va cheklovlar](ZAMIN.md) · [Chinor · JSON v6](examples/chinor-zamin.json)
+
+1. ZIP faylini papkaga oching. **JEYA-Zamin.html** faylida yuqoridagi loyiha nomini bosib **Zamin va spektr** ni tanlang. Mavjud binoda **Muhandislik → Zamin / KR** ni oching.
+2. **Geologiya** da grunt qatlamlari va yer osti suvini, **Poydevor** da taglik o‘lchamlari va xizmat yukini tekshiring. «Chinor» da P-5 burchagida 163,88 kPa bosim kiritilgan 160 kPa chegaradan oshadi.
+3. **Spektr** da T va Sa jadvalini kiriting yoki CSV yuklang. X va Y bo‘yicha SRSS yoki CQC natijalarini ko‘ring. **Me’yorlar** da LexUZ asosidagi 10 ta ShNQ, 6 ta arxiv QMQ va vazirlik katalogidagi 139 ta qo‘shimcha kodni qidiring. Katalog tahrirlari hisob uchun tasdiqlanmagan.
+4. **Hisoblash → Chizmalar** orqali A3, SVG, DXF, CSV yoki ZIP oling. Parametrlarni **Qoralamaga → Saqlash** orqali saqlang. «Chinor» papkasidagi A3 PDF albomida beshta konstruktiv chizma va yettita hisob varag‘i bor.
+
+**Dastlabki hisob va ishchi chizma loyihasi. Qurilish uchun yaroqsiz.** Geologiya va spektr namunaviy. Hisob mahkamlangan tayanchlar bilan bajariladi. Alohida tagliklarga G + λQ xizmat yuki beriladi. Bu variant AR poydevorini almashtirmaydi. Spektral cho‘qqilar armatura va poydevor hisobiga kiritilmaydi. Zaminning chegaraviy qarshiligi, teshib o‘tish, taglik armaturasi hamda me’yorlarga muvofiqlik alohida tekshirilishi kerak.
+
+![Chinor · Alohida tagliklar va kesim](examples/chinor-zamin.png)
+
+## IV bosqich · Karkas hisobi
+
+Model ustun va rigellar uchun chiziqli elastik tahlil, yuk kombinatsiyalari, ekvivalent statik seysmik kuchlar, tebranish davrlari va bo‘ylama armaturaning dastlabki tanlovini bajaradi. **Qurilish uchun yaroqsiz.** Namuna hududga, gruntga yoki O‘zbekiston me’yorlariga moslab tasdiqlanmagan.
 
 [Oflayn dastur va «Chinor» hisobini yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Structural.zip) · [Hisob usuli va cheklovlar](HISOB.md) · [Tahrirlanadigan namuna](examples/chinor-structural.json)
 
-## Karkas hisobini sinab ko‘rish
+### Karkas hisobini sinab ko‘rish
 
 1. Arxivni oching. **JEYA-Structural.html** faylini ishga tushiring. Yuqoridagi loyiha nomi orqali **Karkas namunasi → Hisob** ni tanlang. Mavjud loyiha uchun **Muhandislik → Hisob** ni bosing.
 2. Parametrlarni tekshiring. Maydon yuki G ga plita, pardoz va boshqa doimiy yuklarni kiriting. Karkasning o‘z og‘irligi avtomatik qo‘shiladi. Q vaqtinchalik yukni bildiradi. Har bir sathga bir xil qiymatlar qo‘llanadi.
@@ -21,7 +36,7 @@ Namuna 33 ta tugun, 11 ta mahkamlangan tayanch, 22 ta ustun va 30 ta rigeldan ib
 
 ## III bosqich · Karkas va muhandislik tarmoqlari
 
-[Avvalgi bosqich arxivida](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Engineering.zip) arxitektura va tarmoq namunalari, DXF, IFC4, GLB hamda beshta A3 varaq bor. Ushbu funksiyalar IV bosqich dasturida ham saqlangan.
+[Avvalgi bosqich arxivida](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Engineering.zip) arxitektura va tarmoq namunalari, DXF, IFC4, GLB hamda beshta A3 varaq bor. Ushbu funksiyalar V bosqich dasturida ham saqlangan.
 
 ![Chinor · Ikki qavatli karkas va birinchi qavatdagi tarmoqlar](examples/chinor-engineering.png)
 
@@ -40,7 +55,7 @@ Tanlangan binoda **Muhandislik** tugmasini bosing. Tor ekranda tugma **KR** deb 
 
 Ikki qavatning har birida 11 ta ustun va 15 ta rigel bor. X4 / Y1 nuqtasi L shaklidagi binoning kesib olingan burchagiga tushgani uchun shu yerda ikkala qavatda ham ustun chizilmaydi. **Nazorat** ro‘yxatida ikkita yozuv chiqadi. Ustun va rigellarning model bo‘yicha jami hajmi **21,271 m³**, armaturaning shartli massasi **1 642,57 kg**. Besh tarmoq birinchi qavatda joylashgan. Ularning markaziy chiziqlari jami **62,31 m**.
 
-Miqdorlar sxema geometriyasidan olinadi. **Statika** bitta rigelga tegishli. **Hisob** esa karkasni bino o‘qlari bo‘yicha tahlil qiladi va alohida yuklardan foydalanadi. Oqova nishabi, gidravlika, elektr quvvati va zamin hali hisoblanmaydi.
+Miqdorlar sxema geometriyasidan olinadi. **Statika** bitta rigelga tegishli. **Hisob** esa karkasni bino o‘qlari bo‘yicha tahlil qiladi va alohida yuklardan foydalanadi. Oqova nishabi, gidravlika va elektr quvvati hali hisoblanmaydi. Zamin uchun alohida **Zamin / KR** oynasi ishlatiladi.
 
 ## Manba kodidan ishga tushirish
 
@@ -132,6 +147,7 @@ Bir fayl 32 MB gacha. Matnli geometriya chegarasi 6 MB. Loyiha o‘lchamlari 5�
 
 | Eksport | Tarkibi |
 | --- | --- |
+| Zamin / KR | Alohida taglik varianti, mahalliy 3D DXF, har varaq uchun SVG, A3 HTML, hisoblar CSV va ZIP. |
 | KR · A3 SVG va CSV | Qavat rejasi, armatura kesimlari, tarmoqlar uzunligi va karkas miqdorlari. Alohida CSV da bino bo‘yicha elementlar va ogohlantirishlar. |
 | GP va AR · A3 SVG | Bosh reja hamda tanlangan bino va qavat rejasi, fasadi, kesimi va balandlik belgilari. AR uchun bino tomonlari 0,4 m dan katta bo‘lishi kerak. |
 | DXF | Mahalliy metrlarda qatlamlar, bino belgilari, XDATA va DIMENSION o‘lchamlari. Birinchi qavat uchun `AR_01_*` qatlamlari ochiq. Yuqori qavatlarni (`AR_02_*` va hokazo), `AR_ROOF` va `AR_FOUNDATION` qatlamlarini alohida yoqing. Karkas va armatura uchun `KR_01_*`, tarmoqlar uchun `MEP_01_*` qatlamlarini qavatga qarab yoqing. Qayta import faqat hudud chegarasini oladi. |
@@ -154,7 +170,7 @@ IFC4 va GLB da armatura ma’lumotlari ustun va rigelga bog‘langan. Alohida st
 
 ## Saqlash
 
-Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Hisob parametrlari bilan loyiha JSON v5, faqat muhandislik modeli bilan v4, qolganlari v3 shaklida eksport qilinadi. Hisob natijalari JSON da saqlanmaydi. Hisob oynasi ochilganda ular yangidan olinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v5 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
+Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Zamin va spektr sozlamalari bilan loyiha JSON v6, faqat karkas hisobi bilan v5, faqat muhandislik modeli bilan v4, qolganlari v3 shaklida eksport qilinadi. Hisob natijalari JSON da saqlanmaydi. Hisob oynasi ochilganda ular yangidan olinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v6 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
 
 ## Ishlab chiquvchilar uchun
 
@@ -172,6 +188,7 @@ Karkas hisobini NumPy va SciPy yordamida mustaqil tekshirish mumkin. Nazorat das
 ```sh
 python -m pip install numpy scipy
 python checks/space.py
+python checks/site.py
 ```
 
 DXF ni mustaqil tekshirish uchun Python va ezdxf kerak.
