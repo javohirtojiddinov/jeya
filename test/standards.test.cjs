@@ -96,3 +96,20 @@ test('Armatura himoya qatlamida xomut va bo‘ylama sterjen farqlanadi', () => {
   assert.match(messages({beamDia:25}), /376-band/);
   assert.match(messages({tieDia:16}), /378-band.*16 mm/);
 });
+
+test('Vazirlik katalogidagi kodlar huquqiy holat va hisob ro‘yxatidan ajratilgan',()=>{
+  const {catalog}=JeyaStandards;
+  assert.equal(catalog.length,139);
+  assert.equal(catalog.filter(e=>e.code.startsWith('QMQ')).length,34);
+  for(const e of catalog){
+    assert.equal(e.state,'unverified');
+    assert.deepEqual(search(e.code,'Katalog'),[e]);
+    assert.deepEqual(search(e.code),[]);
+    assert.match(e.url,/^https:\/\/gov\.uz\/oz\/mc\//);
+    assert.ok(!e.id&&!e.effective);
+  }
+  assert.deepEqual(search('КМК 2.01.03-19','Katalog'),[]);
+  assert.equal(search('КМК 3.03.01-98','Katalog')[0].code,'QMQ 3.03.01-98');
+  assert.equal(search('чўкувчан','Katalog')[0].code,'QMQ 2.01.09-19');
+  assert.equal(search('ШНҚ 2.07.05','Katalog')[0].code,'ShNQ 2.07.05-19');
+});

@@ -112,6 +112,44 @@ const fs=require('node:fs');
       }
     }
     console.log('PASS polygon, GeoJSON export, detached boundary, project switching, responsive controls');
+    await click('projects');await click('sitedemo');
+    const site=k=>page.locator('dialog.geo-work [data-site="'+k+'"]');
+    await page.waitForSelector('.geo-chart svg');
+    await site('foundation').click();
+    assert.match(await text('#geo-result'),/P-5/);
+    assert.match(await text('#geo-result'),/163,88/);
+    await save('site-pads');
+    await site('spectrum').click();
+    await page.fill('#geo-form [name=count]','0');
+    assert.ok(await site('zip').isDisabled());
+    await site('run').click();await page.waitForSelector('#geo-message');
+    await page.fill('#geo-form [name=count]','12');
+    await page.selectOption('#geo-form [name=method]','SRSS');
+    await site('run').click();
+    assert.match(await text('#geo-state'),/SRSS/);
+    await site('standards').click();
+    await page.fill('#geo-search','КМК 3.03.01-98');
+    assert.match(await text('#geo-result'),/QMQ 3.03.01-98/);
+    await page.fill('#geo-search','2.01.03-19');
+    await page.click('[data-norm=quake]');
+    await site('drawings').click();
+    assert.equal(await page.locator('#geo-pages button').count(),12);
+    await page.click('#geo-pages [data-sheet="11"]');
+    assert.match(await text('.geo-page-head'),/H-07/);
+    const [album]=await Promise.all([page.waitForEvent('download'),site('zip').click()]);
+    assert.equal(fs.readFileSync(await album.path()).readUInt32LE(0),0x04034b50);
+    for(const width of [390,1366]){
+      await page.setViewportSize({width,height:844});
+      assert.ok(await page.locator('dialog.geo-work').evaluate(el=>el.scrollWidth<=innerWidth));
+      await save('site-sheet-'+width);
+    }
+    await site('save').click();await page.click('[data-eng=save]');
+    await click('export');
+    const result=JSON.parse(fs.readFileSync(await download('json'),'utf8'));
+    assert.equal(result.jeyaVersion,6);
+    const study=result.project.cad[1][0].arch.engineering.siteStudy;
+    assert.equal(study.spectrum.method,'SRSS');assert.deepEqual(study.checks,['quake']);
+    console.log('PASS footing warning, spectrum edit, catalog search, KR package and v6');
     assert.deepEqual(errors,[]);
   }catch(e){
     console.log(await text('body').then(s=>s.slice(-1100)),errors);await save('failure');throw e;

@@ -69,7 +69,155 @@
       note:retiredOn+' sanasidan kuchini yo‘qotgan. Hisob uchun '+target.code+' hujjatini tekshiring.',
       keywords:target.keywords,order:target.order,registration:target.registration,issued:target.issued,effective:null});
   }));
-  const domains=Object.freeze([...new Set(entries.map(d=>d.domain)),'Arxiv']);
+  // Ministry directory snapshot. Codes and short search topics only.
+  // A listing is not evidence that a particular revision is in force.
+  // Keep these outside the project checklist, clause rules and calculations.
+  const directory='https://gov.uz/oz/mc/pages/shaharsozlik-normalari-va-qoidalari';
+  const catalog=Object.freeze([
+    ["ShNQ 1.01.01-09","Me’yoriy hujjatlar tizimi"],
+    ["ShNQ 1.01.06-23","Loyiha muddati"],
+    ["ShNQ 1.02.07-19","Texnik izlanish"],
+    ["ShNQ 1.02.08-19","Geodeziya"],
+    ["ShNQ 1.02.10-23","Gidrometeorologiya"],
+    ["ShNQ 1.02.11-15","Ekologik izlanish"],
+    ["ShNQ 1.02.22-19","Dron va aerofotosurat"],
+    ["ShNQ 1.02.23-22","Yer osti izlanishlari"],
+    ["ShNQ 1.03.02-23","Hududiy reja va hujjatlar"],
+    ["ShNQ 1.03.04-22","Namunaviy loyiha"],
+    ["ShNQ 1.03.05-21","Eksperimental qurilish"],
+    ["ShNQ 1.03.06-13","Davlat ekspertizasi"],
+    ["ShNQ 1.04.02-22","Uylarni ta’mirlash"],
+    ["ShNQ 1.04.03-23","Rekonstruksiya va ta’mirlash ishlarini tashkil etish"],
+    ["ShNQ 1.04.04-24","Qayta foydalanish"],
+    ["ShNQ 1.05.01-19","BIM va qurilish jarayoni"],
+    ["ShNQ 2.01.01-22","Iqlim va geologiya"],
+    ["ShNQ 2.01.02-04","Yong‘in xavfsizligi"],
+    ["QMQ 2.01.04-18","Issiqlik texnikasi"],
+    ["ShNQ 2.01.05-24","Bino yoritilishi"],
+    ["QMQ 2.01.06-97","O‘lchov birliklari"],
+    ["QMQ 2.01.08-19","Shovqin"],
+    ["QMQ 2.01.09-19","Cho‘kuvchan gruntlar"],
+    ["QMQ 2.01.12-96","Toksik chiqindi poligonlari"],
+    ["QMQ 2.01.14-98","Gidrologik hisob"],
+    ["ShNQ 2.01.16-21","Uy-joy eskirishi"],
+    ["ShNQ 2.01.18-24","Mikroiqlim va energiya sarfi"],
+    ["ShNQ 2.01.19-22","Yong‘in xavfi toifalari"],
+    ["ShNQ 2.01.20-24","Transport va seysmika"],
+    ["ShNQ 2.02.02-20","Gidroinshoot zamini"],
+    ["ShNQ 2.02.05-22","Dinamik yukli uskuna poydevori"],
+    ["ShNQ 2.03.02-21","Silikat beton"],
+    ["ShNQ 2.03.03-21","Armotsement"],
+    ["ShNQ 2.03.04-22","Yuqori haroratdagi beton va temir-beton"],
+    ["ShNQ 2.03.05-23","Po‘lat karkaslar"],
+    ["ShNQ 2.03.06-22","Alyuminiy"],
+    ["ShNQ 2.03.07-21","Tosh va armaturalangan terim"],
+    ["ShNQ 2.03.08-22","Yog‘och konstruksiyalar"],
+    ["QMQ 2.03.09-98","Asbestsement"],
+    ["ShNQ 2.03.10-24","Tom va qoplama"],
+    ["ShNQ 2.03.13-24","Pol tuzilishi"],
+    ["QMQ 2.03.14-18","Kompozit armatura"],
+    ["ShNQ 2.03.15-23","Gazbeton devor"],
+    ["ShNQ 2.03.16-23","Yupqa po‘lat profillar"],
+    ["ShNQ 2.04.01-22","Ichki suv va oqova"],
+    ["QMQ 2.04.02-19","Tashqi suv ta’minoti"],
+    ["QMQ 2.04.03-19","Tashqi kanalizatsiya"],
+    ["QMQ 2.04.04-97","Suv va oqova uchun plastik quvur"],
+    ["ShNQ 2.04.05-22","Isitish, ventilyatsiya va konditsioner"],
+    ["ShNQ 2.04.06-22","Shisha quvur"],
+    ["QMQ 2.04.07-22","Issiqlik tarmog‘i"],
+    ["ShNQ 2.04.08-22","Gaz tarmog‘i"],
+    ["ShNQ 2.04.09-21","Yong‘in avtomatikasi"],
+    ["ShNQ 2.04.10-22","Texnologik po‘lat quvur"],
+    ["QMQ 2.04.11-22","Texnologik plastik quvur"],
+    ["ShNQ 2.04.12-22","Po‘lat quvur mustahkamligi"],
+    ["ShNQ 2.04.13-24","Qozonxona"],
+    ["QMQ 2.04.14-22","Issiqlik izolyatsiyasi"],
+    ["ShNQ 2.04.15-23","Fotoelektr stansiya"],
+    ["ShNQ 2.04.16-23","Quyosh suv isitgichi"],
+    ["QMQ 2.04.17-19","Binodagi elektr uskunalari"],
+    ["ShNQ 2.04.18-22","Tashqi yoritish"],
+    ["ShNQ 2.04.20-22","Dispetcherlik va aloqa"],
+    ["ShNQ 2.05.01-23","Temir yo‘l"],
+    ["ShNQ 2.05.02-23","Avtomobil yo‘li"],
+    ["ShNQ 2.05.03-22","Ko‘prik va quvur"],
+    ["ShNQ 2.05.04-21","Metro"],
+    ["ShNQ 2.05.05-24","Transport tunneli"],
+    ["ShNQ 2.05.06-22","Magistral quvur"],
+    ["QMQ 2.05.08-97","Aerodrom"],
+    ["ShNQ 2.05.09-22","Tramvay va trolleybus"],
+    ["QMQ 2.05.12-22","Neft mahsulotlari quvuri"],
+    ["ShNQ 2.06.01-24","Gidrotexnika"],
+    ["ShNQ 2.06.02-23","Gidrotexnik tunnel"],
+    ["ShNQ 2.06.03-12","Sug‘orish tizimi"],
+    ["ShNQ 2.06.04-21","Gidroinshoot yuklari"],
+    ["ShNQ 2.06.05-21","Grunt to‘g‘on"],
+    ["QMQ 2.06.06-98","Beton to‘g‘on"],
+    ["ShNQ 2.06.07-22","Tirgak devor, shlyuz va baliq o‘tish joyi"],
+    ["QMQ 2.06.08-97","Gidroinshoot temir-betoni"],
+    ["ShNQ 2.06.11-04","Gidroinshoot seysmikasi"],
+    ["ShNQ 2.06.12-24","Suv ombori"],
+    ["ShNQ 2.06.15-21","Toshqin xavfi"],
+    ["ShNQ 2.06.16-22","Sun’iy havza va suv sizishi"],
+    ["ShNQ 2.07.01-23","Aholi punktini rejalashtirish"],
+    ["ShNQ 2.07.02-24","Inklyuziv muhit va to‘siqsiz kirish"],
+    ["QMQ 2.07.03-97","Hudud devori va to‘siq"],
+    ["ShNQ 2.07.04-19","Agrar obyektni rejalashtirish"],
+    ["ShNQ 2.07.05-19","Uy-joy va jamoat binolarida yashil qurilish"],
+    ["ShNQ 2.07.06-24","Shahar ko‘chasi, piyodalar hududi va harakat xavfsizligi"],
+    ["ShNQ 2.08.01-24","Turar joy"],
+    ["ShNQ 2.08.02-23","Jamoat binosi"],
+    ["ShNQ 2.08.03-21","Sanatoriy"],
+    ["ShNQ 2.08.04-24","Ma’muriy bino"],
+    ["ShNQ 2.08.05-23","Tibbiyot"],
+    ["ShNQ 2.08.06-23","Ta’lim binosi"],
+    ["ShNQ 2.08.07-22","Maxsus ehtiyojli bolalar"],
+    ["ShNQ 2.08.08-22","Passiv uy"],
+    ["ShNQ 2.08.10-24","Sport va sog‘lomlashtirish"],
+    ["ShNQ 2.08.11-24","Madaniyat binosi"],
+    ["ShNQ 2.08.12-24","Madaniy meros"],
+    ["QMQ 2.09.01-19","Agrar korxona bosh rejasi"],
+    ["ShNQ 2.09.02-23","Ishlab chiqarish binosi"],
+    ["ShNQ 2.09.03-23","Ombor"],
+    ["ShNQ 2.09.07-22","Chorva va parrandachilik"],
+    ["ShNQ 2.09.08-21","Issiqxona"],
+    ["ShNQ 2.09.09-21","Don ombori"],
+    ["ShNQ 2.09.10-22","Qishloq xo‘jaligi mahsulotlari"],
+    ["ShNQ 2.09.11-22","Mineral o‘g‘it ombori"],
+    ["ShNQ 2.09.13-22","Kon lahimi"],
+    ["QMQ 2.09.15-23","Sovitish inshooti"],
+    ["ShNQ 2.09.17-21","Sanoat bosh rejasi"],
+    ["ShNQ 2.09.19-22","Neft ombori"],
+    ["ShNQ 2.09.20-08","Yoqilg‘i shoxobchasi"],
+    ["ShNQ 2.09.21-22","Qutqaruv deposi"],
+    ["ShNQ 2.09.22-22","Yer osti yoqilg‘i ombori"],
+    ["ShNQ 2.10.01-23","Inshoot uchun yer ajratish"],
+    ["ShNQ 3.01.01-22","Qurilishni tashkil qilish"],
+    ["ShNQ 3.01.02-23","Qurilish xavfsizligi"],
+    ["ShNQ 3.01.03-24","Geodeziya ishlari"],
+    ["ShNQ 3.01.04-19","Obyektni foydalanishga qabul qilish"],
+    ["QMQ 3.01.05-99","Obodonlashtirish ishlarini qabul qilish"],
+    ["ShNQ 3.01.07-22","Texnik ko‘rik xavfsizligi"],
+    ["QMQ 3.01.09-97","Ta’mirdan keyingi qabul"],
+    ["ShNQ 3.02.01-19","Tuproq ishlari, zamin va poydevor"],
+    ["ShNQ 3.02.03-09","Yer osti kon qazilmalari"],
+    ["QMQ 3.03.01-98","Yuk ko‘taruvchi va to‘suvchi konstruksiyalar"],
+    ["QMQ 3.03.04-19","Yig‘ma temir-beton ishlab chiqarish"],
+    ["QMQ 3.03.06-99","Qurilish qorishmasi"],
+    ["QMQ 3.03.07-98","G‘ovak beton buyumlar"],
+    ["QMQ 3.03.08-98","Polimerbeton texnologiyasi"],
+    ["QMQ 3.04.02-97","Korroziyaga qarshi ishlar"],
+    ["QMQ 3.05.02-96","Gaz ta’minoti ishlari"],
+    ["QMQ 3.05.03-2000","Issiqlik tarmoqlarini qurish"],
+    ["QMQ 3.05.04-97","Suv va oqova tarmoqlarini qurish"],
+    ["ShNQ 3.06.04-14","Ko‘prik va quvur qurilishi"],
+    ["QMQ 3.06.05-98","Tunnel va metro qurilishi"],
+    ["ShNQ 3.06.06-07","Aerodrom qurilishi"],
+    ["ShNQ 3.06.07-23","Ko‘prik va quvur diagnostikasi"],
+  ].map(([code,title])=>Object.freeze({
+    code,title,domain:'Katalog',state:'unverified',url:directory+'#:~:text='+encodeURIComponent(code.split(' ')[1]),
+    replaces:Object.freeze([])
+  })));
+  const domains=Object.freeze([...new Set(entries.map(d=>d.domain)),'Arxiv','Katalog']);
 
   // Uzbek Latin and Cyrillic, historical abbreviations and varied punctuation.
   const map=Object.fromEntries([...'абвгдеёжзийклмнопрстуфхцчшщъыьэюяўқғҳ'].map((c,i)=>
@@ -80,7 +228,7 @@
       .replace(/['’‘ʻʼʹ`]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/\bshnk(?=\s|\d|$)/g,'shnq')
       .replace(/\bkmk(?=\s|\d|$)/g,'qmq').trim();
   }
-  const index=new Map([...entries,...archive].map(e=>{
+  const index=new Map([...entries,...archive,...catalog].map(e=>{
     const codes=[e.code,...e.replaces,e.replacedBy].filter(Boolean);
     const text=normalize([...codes,e.title,e.domain,e.clause,e.note,e.keywords,e.effective,e.order,e.registration].join(' '));
     return [e,{text,codes:codes.map(c=>normalize(c).replaceAll(' ',''))}];
@@ -89,10 +237,10 @@
     const query=normalize(String(text??'').slice(0,256));
     // A code's components must belong to one edition, not to unrelated
     // registration numbers, clauses or dates in the same record.
-    const pattern=/(?:^| )(?:(?:shnq|qmq) *)?[12](?: \d{2}(?: ?\d{2}){0,2}|\d{4}(?:\d{2})?)(?= |$)/;
+    const pattern=/(?:^| )(?:(?:shnq|qmq) *)?[123](?: \d{2}(?: ?\d{2}){0,3}|\d{4}(?:\d{2}){0,2})(?= |$)/;
     const code=query.match(pattern)?.[0].replaceAll(' ','');
     const words=query.replace(pattern,' ').trim().split(' ');
-    return (domain==='Arxiv'?archive:entries).filter(entry=>{
+    return (domain==='Arxiv'?archive:domain==='Katalog'?catalog:entries).filter(entry=>{
       if(domain&&entry.domain!==domain)return false;
       const hay=index.get(entry);
       if(code&&!hay.codes.some(c=>c.startsWith(code)||c.replace(/^\D+/,'').startsWith(code)))return false;
@@ -124,5 +272,5 @@
     }
     return warnings;
   }
-  globalThis.JeyaStandards=Object.freeze({asOf,entries,archive,domains,search,guidance});
+  globalThis.JeyaStandards=Object.freeze({asOf,entries,archive,catalog,directory,domains,search,guidance});
 })();

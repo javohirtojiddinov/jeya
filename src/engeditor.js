@@ -47,7 +47,7 @@
       pair('V(x)',fmt(a.shear,3)+' kN')+pair('M(x)',fmt(a.moment,3)+' kN·m');
   }
 
-  function open(project,index,item,onSave,nested=false){
+  function open(project,index,item,onSave,nested=false,showSite=false){
     const state=JeyaEngineering.create(item);
     const b=()=>state.value;
     const spec=()=>state.spec;
@@ -74,7 +74,7 @@
       <div class="en-modes">${btn('plan','Reja','Grid2X2')}${btn('floor','Qavat','Layers2')}${btn('all','3D','Box')}</div>
       <div class="en-ops">${btn('sheet','KR · A3','FileImage','secondary')}${btn('csv','CSV','FileSpreadsheet','secondary')}${btn('save',nested?'CAD ga o‘tkazish':'Saqlash','Check','primary')}</div>
     </div>
-    <div class="en-body"><div class="en-tabs">${btn('study','Hisob','DraftingCompass','en-study')}${Object.entries(tabs).map(([k,[label,i]])=>btn(k,label,i)).join('')}</div>
+    <div class="en-body"><div class="en-tabs">${btn('site','Zamin / KR','Layers','en-study')}${btn('study','Hisob','DraftingCompass','en-study')}${Object.entries(tabs).map(([k,[label,i]])=>btn(k,label,i)).join('')}</div>
       <div class="en-stage"><canvas tabindex="0" aria-label="Karkas va tarmoqlar chizmasi"></canvas>
         <div class="en-top"><select id="eng-floor" aria-label="Qavat">${floors}</select>
           <div class="en-layers">${[['frame','Karkas'],['bars','Armatura'],['services','Tarmoqlar'],['arch','Bino']].map(([k,v])=>btn('layer-'+k,v)).join('')}</div>
@@ -313,6 +313,14 @@
         const name=k.slice(6);layers[name]=!layers[name];refresh();return;
       }
       switch(k){
+        case 'site':
+          if(!flush())return;
+          if(!spec().frame)throw Error('Zamin tahlili uchun avval karkas yarating.');
+          JeyaSiteEditor.open(b(),project.name,settings=>{
+            state.setSite(settings);sync(true);
+            tell('Qoralama yangilandi. '+(nested?'CAD ga o‘tkazing va saqlang.':'Saqlash tugmasini bosing.'));
+          });
+          return;
         case 'study':
           if(!flush())return;
           if(!spec().frame)throw Error('Avval Karkas bo‘limida ustun va rigellarni yarating.');
@@ -346,7 +354,7 @@
           state.setFrame({...spec().frame||base,xs:base.xs,ys:base.ys});
           sync(true);return;
         }
-        case 'clear':return confirmChange('Karkasni olib tashlash','Ustun, rigel, armatura va hisob sozlamalari barcha qavatlardan olib tashlanadi. Tarmoqlar saqlanadi.',()=>{
+        case 'clear':return confirmChange('Karkasni olib tashlash','Ustun, rigel, armatura hamda hisob va zamin sozlamalari barcha qavatlardan olib tashlanadi. Tarmoqlar saqlanadi.',()=>{
           state.setFrame(null);selected=null;sync(true);
         });
         case 'delete':return confirmChange('Tarmoqni o‘chirish',route().name+' yo‘nalishi olib tashlanadi.',()=>{
@@ -430,6 +438,7 @@
     const observer=new ResizeObserver(draw);
     d.onclose=()=>{observer.disconnect();cancelAnimationFrame(raf);clearTimeout(timer);d.remove()};
     d.showModal();observer.observe(canvas);sync();canvas.focus();
+    if(showSite&&!startError)run(()=>command('site'));
     if(startError)tell(startError,true);
     else if(!original)tell('Namunaviy parametrlar · Saqlash orqali loyihaga qo‘shiladi.');
   }

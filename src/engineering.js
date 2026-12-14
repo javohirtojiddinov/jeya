@@ -3,13 +3,17 @@
 (() => {
   'use strict';
   function checkShape(e){
-    if(e===null||typeof e!=='object'||Array.isArray(e)||Object.keys(e).length!==(Object.hasOwn(e,'analysis')?3:2)||
+    if(e===null||typeof e!=='object'||Array.isArray(e)||Object.keys(e).some(k=>!['frame','routes','analysis','siteStudy'].includes(k))||
         !Object.hasOwn(e,'frame')||!Object.hasOwn(e,'routes')||!Array.isArray(e.routes)||
         (e.frame!==null&&(!e.frame||typeof e.frame!=='object'||Array.isArray(e.frame))))
       throw Error('Karkas va tarmoqlar ma’lumotlari noto‘g‘ri.');
     if(Object.hasOwn(e,'analysis')){
       if(!e.frame||!globalThis.JeyaAnalysis)throw Error('Hisob uchun karkas va hisob moduli kerak.');
       JeyaAnalysis.validate(e.analysis);
+    }
+    if(Object.hasOwn(e,'siteStudy')){
+      if(!e.frame||!e.analysis||!globalThis.JeyaSite)throw Error('Zamin tahlili uchun karkas va yuklar kerak.');
+      JeyaSite.validate(e.siteStudy);
     }
   }
   function validate(b){
@@ -60,6 +64,7 @@
         if(JSON.stringify(x.combos)!==JSON.stringify(y.combos))notes.push('Yuk kombinatsiyalari o‘zgardi');
       }
     }
+    if(a?.siteStudy||b?.siteStudy)notes.push(...JeyaSite.changes(a?.siteStudy,b?.siteStudy));
     const byId=e=>new Map((e?.routes||[]).map(r=>[r.id,r]));
     const before=byId(a),after=byId(b);
     for(const id of new Set([...before.keys(),...after.keys()])){
@@ -92,7 +97,16 @@
     return {get value(){return draft.value},get spec(){return get()},get dirty(){return draft.dirty},
       get undoable(){return draft.undoable},get redoable(){return draft.redoable},
       undo:draft.undo,redo:draft.redo,setRoute,
-      setFrame(frame){edit(e=>{e.frame=structuredClone(frame);if(!frame)delete e.analysis})},
+      setFrame(frame){edit(e=>{e.frame=structuredClone(frame);if(!frame){delete e.analysis;delete e.siteStudy}})},
+      setSite(settings){
+        JeyaSite.validate(settings);
+        if(!JeyaSite.changes(get().siteStudy,settings).length)return;
+        edit(e=>{
+          if(!e.frame)throw Error('Avval karkas yarating.');
+          e.analysis??=JeyaAnalysis.defaults();
+          e.siteStudy=structuredClone(settings);
+        });
+      },
       setAnalysis(params,applyBars=false){
         // Never accept saved or caller-provided design results. Re-evaluate
         // against the current geometry before changing any bar diameters.

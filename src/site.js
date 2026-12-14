@@ -21,9 +21,17 @@
     JeyaGround.validate(s.ground);
     JeyaSpectrum.validate(s.spectrum);
   }
+  // JSON object property order carries no engineering meaning. Array order
+  // matters for strata and spectrum samples, including on JSON round trips.
+  function equal(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
   function changes(a,b){
     if(!a||!b)return !a&&!b?[]:[b?'Zamin va spektr parametrlari qo‘shildi':'Zamin va spektr parametrlari olib tashlandi'];
-    return Object.keys(descriptions).filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])).map(k=>descriptions[k]+' o‘zgardi');
+    return Object.keys(descriptions).filter(k=>!equal(a[k],b[k])).map(k=>descriptions[k]+' o‘zgardi');
   }
 
   // ShNQ 2.01.03-26 §38 table 9. Dimensionless Wi as integer hundredths.
@@ -90,7 +98,6 @@
       spectrumSource:s.spectrumSource||'Manba kiritilmagan',region:s.region,soil:s.soil,
       items:JeyaStandards.entries.map(e=>({...e,checked:s.checks.includes(e.id)}))};
     const notes=JeyaStandards.guidance(report,spectrum);
-    const equal=(v,w)=>JSON.stringify(v)===JSON.stringify(w);
     if(!s.geologySource.trim()||equal(s.ground.layers,JeyaGround.defaults().layers))
       notes.unshift('Grunt profili namunaviy yoki izlanish manbasi kiritilmagan.');
     if(!s.spectrumSource.trim()||equal(s.spectrum.points,JeyaSpectrum.defaults().points))
