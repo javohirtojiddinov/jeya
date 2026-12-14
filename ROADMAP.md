@@ -59,10 +59,18 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 - [x] Sa jadvali, X va Y bo‘yicha 48 tagacha tebranish shakli, massa qamrovi, CQC va SRSS, qavatlararo siljishlar va alohida Wᵢ jadvali.
 - [x] A3 uchun KR va hisob varaqlari, alohida DXF, SVG, CSV, ZIP, tahrirlanadigan JSON v6. NumPy va SciPy bilan mustaqil hisob.
 - [ ] Me’yorlar tahrirlarini kuzatish, hududga bog‘langan spektr, akselerogramma, reduksiya va maxsus yuk birikmalari. Mustaqil nazorat modeli va muhandis tasdig‘i.
-- [ ] Bir nechta quduq, o‘zgaruvchan qatlamlar, zaminning chegaraviy qarshiligi, qo‘shni tagliklar va grunt bilan o‘zaro ta’sir. Teshib o‘tish, taglik armaturasi, tugunlar, kesish va bukish jadvallari.
+- [ ] Bir nechta quduq, o‘zgaruvchan qatlamlar, zaminning chegaraviy qarshiligi, qo‘shni tagliklar va grunt bilan o‘zaro ta’sir. Tugunlar, kesish va bukish jadvallari.
 - [ ] Ishchi chizmalarni AR va IFC bilan muvofiqlashtirish, haqiqiy obyekt bo‘yicha qabul sinovlari va tasdiqlangan chiqarish jarayoni.
 
-## VI. Tashkilot va hamkorlik
+## VI. Taglik armaturasi
+
+- [x] Markaziy ustunli taglik. Ishorali yuk birikmalari, to‘liq tayanch sharti va xizmat yukidagi natijalarni alohida tekshirish.
+- [x] Bosib ezish, qiya kesim, siqilgan tasma, egilish va to‘g‘ri ankerlashning dastlabki mezonlari. Ikki yuzada X/Y to‘rlar, diametr va o‘lchamlarni solishtirish.
+- [x] PT varaqlari, qatlamli DXF, CSV, JSON v7. Mustaqil sonli hisob va Chrome orqali tekshiruv.
+- [ ] ShNQ talqinlari va material koeffitsiyentlarini muhandis bilan tasdiqlash. Sirpanish, ag‘darilish, ko‘tarilish, gruntning chegaraviy qarshiligi va grunt bilan o‘zaro ta’sir.
+- [ ] Tugunlar, ankerlash, chetki ustunlar, teshiklar, qalin poydevor va qo‘shimcha armatura. Mustaqil loyiha va Edge brauzerida sinov.
+
+## VII. Tashkilot va hamkorlik
 
 - [ ] Buyurtmachi, rahbar, mutaxassis va administrator huquqlari. Serverda avtorizatsiya, versiyalar to‘qnashuvini hal etish, audit, himoyalangan arxiv va zaxiradan tiklash sinovi.
 - [ ] Katta GIS hududlari, dasturlararo almashinuv, navbatdagi hisoblar va ixtisoslashgan AI agentlarini orkestratsiya qilish. Maxfiy materiallarni ulashdan oldin ruxsat va ma’lumot chegaralarini aniqlash.

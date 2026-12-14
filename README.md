@@ -2,6 +2,18 @@
 
 JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
+## VI bosqich · Taglik armaturasi
+
+[JEYA-Taglik.zip](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Taglik.zip) · [Bitta HTML fayl](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Taglik.html) · [17 varaqli A3 albomi](examples/Chinor-Taglik-A3.pdf) · [JSON v7](examples/chinor-taglik.json) · [Hisob usullari va manbalar](TAGLIK.md)
+
+1. **JEYA-Taglik.html** faylini oching. Loyiha nomini bosib **Taglik armaturasi** ni tanlang. Mavjud binoda **Muhandislik → Zamin / KR → Taglik armaturasi** oynasida **Hisobga kiritish** ni tanlang.
+2. Grunt, taglik, yuk birikmalari, beton va armatura qiymatlarini tekshiring. **Hisoblash** ni bosing. P-1 dan P-11 gacha tayanchni tanlab, bosib ezish, kesilish, egilish va X/Y bo‘yicha pastki hamda yuqori to‘rlarni ko‘ring.
+3. **Variantlarni solishtirish** orqali taglik o‘lchami va diametrni ko‘rib chiqing. **Qo‘llash** tanlangan variantni qoralamada hisoblaydi. **PT varaqlari** tugmasidan chizmalarni, **ZIP** tugmasidan SVG, DXF, CSV va A3 HTML ni oling. Parametrlar **Qoralamaga → Saqlash** orqali loyiha tarixiga kiradi.
+
+**Qurilish uchun yaroqsiz.** Namunaviy 2,3 × 2,3 m o‘lcham taqqoslash uchun tanlangan. Dastlabki 2 × 2 m namuna avvalgidek ochiladi. Talablarni bajarmagan taglik uchun to‘r chizilmaydi. Karkasning joriy armaturasida 25 ta element kesim tekshiruvidan o‘tmagan. Ushbu modul gruntning chegaraviy qarshiligi va butun binoning xavfsizligini tasdiqlamaydi.
+
+![Chinor · Taglikning pastki va yuqori to‘rlari, X va Y kesimlari](examples/chinor-taglik.svg)
+
 ## V bosqich · Zamin va spektr
 
 [JEYA-Zamin.zip ni yuklab oling](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Zamin.zip) · [Hisob usullari, manbalar va cheklovlar](ZAMIN.md) · [Chinor · JSON v6](examples/chinor-zamin.json)
@@ -170,7 +182,7 @@ IFC4 va GLB da armatura ma’lumotlari ustun va rigelga bog‘langan. Alohida st
 
 ## Saqlash
 
-Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Zamin va spektr sozlamalari bilan loyiha JSON v6, faqat karkas hisobi bilan v5, faqat muhandislik modeli bilan v4, qolganlari v3 shaklida eksport qilinadi. Hisob natijalari JSON da saqlanmaydi. Hisob oynasi ochilganda ular yangidan olinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v6 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
+Dastur ma’lumotlarni brauzerning IndexedDB bazasida saqlaydi. Tashqi xizmatga yubormaydi. Bir vaqtning o‘zida bitta oynada ishlang. Brauzer profili, manzil yoki fayl joyi o‘zgarsa mahalliy tarix ochilmasligi mumkin. Ko‘chirishdan oldin **Eksport → JEYA JSON** orqali nusxa oling. Taglik armaturasi sozlamalari mavjud bo‘lsa JSON v7, zamin va spektr bilan v6, faqat karkas hisobi bilan v5, faqat muhandislik modeli bilan v4, qolganlari v3 shaklida eksport qilinadi. Hisob natijalari JSON da saqlanmaydi. Hisob oynasi ochilganda ular yangidan olinadi. Har bir JSON nusxa yangi loyiha sifatida ochiladi. U model identifikatorini, variantni, parametrlarni, konturni, CAD tahrirlarini, arxitektura parametrlarini, mavjud karkas va tarmoq sozlamalarini hamda cheklovlarni saqlaydi. v1 dan v7 gacha nusxalar o‘qiladi. Bir model nusxalari IFC identifikatorlarini saqlab qoladi. Tasdiq, tarix, ilovalar va asl fayllar ko‘chmaydi. Asl materiallarni saqlab qo‘ying.
 
 ## Ishlab chiquvchilar uchun
 
@@ -189,6 +201,7 @@ Karkas hisobini NumPy va SciPy yordamida mustaqil tekshirish mumkin. Nazorat das
 python -m pip install numpy scipy
 python checks/space.py
 python checks/site.py
+python checks/padrc.py
 ```
 
 DXF ni mustaqil tekshirish uchun Python va ezdxf kerak.
@@ -205,6 +218,7 @@ npm install --no-save --package-lock=false playwright@1.62.1
 npx playwright install chromium
 node checks/browser.cjs
 node checks/architecture.cjs
+node checks/padbrowser.cjs
 ```
 
 O‘rnatilgan Chrome uchun JEYA_BROWSER o‘zgaruvchisini chrome qiymatiga, bitta faylli nusxani tekshirish uchun JEYA_SINGLE ni 1 ga sozlang.
