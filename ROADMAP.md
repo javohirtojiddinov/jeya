@@ -59,7 +59,7 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 - [x] Sa jadvali, X va Y bo‘yicha 48 tagacha tebranish shakli, massa qamrovi, CQC va SRSS, qavatlararo siljishlar va alohida Wᵢ jadvali.
 - [x] A3 uchun KR va hisob varaqlari, alohida DXF, SVG, CSV, ZIP, tahrirlanadigan JSON v6. NumPy va SciPy bilan mustaqil hisob.
 - [ ] Me’yorlar tahrirlarini kuzatish, hududga bog‘langan spektr, akselerogramma, reduksiya va maxsus yuk birikmalari. Mustaqil nazorat modeli va muhandis tasdig‘i.
-- [ ] Bir nechta quduq, o‘zgaruvchan qatlamlar, zaminning chegaraviy qarshiligi, qo‘shni tagliklar va grunt bilan o‘zaro ta’sir. Tugunlar, kesish va bukish jadvallari.
+- [ ] Bir nechta quduq, o‘zgaruvchan qatlamlar, zaif qatlam va qo‘shni tagliklar ta’siri. Tugunlar, kesish va bukish jadvallari.
 - [ ] Ishchi chizmalarni AR va IFC bilan muvofiqlashtirish, haqiqiy obyekt bo‘yicha qabul sinovlari va tasdiqlangan chiqarish jarayoni.
 
 ## VI. Taglik armaturasi
@@ -67,10 +67,17 @@ Har bir bosqichda natija o‘lchanadi. Ushbu reja tayyor funksiyalar ro‘yxati 
 - [x] Markaziy ustunli taglik. Ishorali yuk birikmalari, to‘liq tayanch sharti va xizmat yukidagi natijalarni alohida tekshirish.
 - [x] Bosib ezish, qiya kesim, siqilgan tasma, egilish va to‘g‘ri ankerlashning dastlabki mezonlari. Ikki yuzada X/Y to‘rlar, diametr va o‘lchamlarni solishtirish.
 - [x] PT varaqlari, qatlamli DXF, CSV, JSON v7. Mustaqil sonli hisob va Chrome orqali tekshiruv.
-- [ ] ShNQ talqinlari va material koeffitsiyentlarini muhandis bilan tasdiqlash. Sirpanish, ag‘darilish, ko‘tarilish, gruntning chegaraviy qarshiligi va grunt bilan o‘zaro ta’sir.
-- [ ] Tugunlar, ankerlash, chetki ustunlar, teshiklar, qalin poydevor va qo‘shimcha armatura. Mustaqil loyiha va Edge brauzerida sinov.
+- [ ] ShNQ talqinlari va material koeffitsiyentlarini muhandis bilan tasdiqlash. Chetki ustun, teshik, qalin poydevor va qo‘shimcha armatura.
 
-## VII. Tashkilot va hamkorlik
+## VII. Zamin turg‘unligi va ustun tugunlari
+
+- [x] Grunt kesimi yoki kiritilgan bikrliklar bo‘yicha oltita prujina. Elastik va bikr statik sxemalarni solishtirish. Taglik o‘lchami o‘zgarsa karkasni qayta hisoblash.
+- [x] ShNQ 2.02.01-24 ning ayrim shartlarida vertikal qarshilik, ishqalanish va chetga nisbatan momentlar. To‘liq tutashuv buzilsa taglik va tugun armaturasini chiqarmaslik.
+- [x] Ustun osti kesimlari, uzluksiz sterjen va xomutlar. ZT, TU, DXF, CSV, JSON v8. NumPy va SciPy yordamida 4 ta sinov modeli.
+- [ ] Seysmik zamin qarshiligi, qo‘shni tagliklar, uzilish va qayta tutashuv, grunt inersiyasi va tebranishning so‘nishi. Umumiy siljish yuzalari va ag‘darilish.
+- [ ] Ustun va rigel tugunlari, ankerlash va ulash turlari, seysmik detallar, haqiqiy obyekt va mustaqil mutaxassis bilan tekshirish. Chrome va Edge da VII bosqichning ko‘rgazmali sinovi.
+
+## VIII. Tashkilot va hamkorlik
 
 - [ ] Buyurtmachi, rahbar, mutaxassis va administrator huquqlari. Serverda avtorizatsiya, versiyalar to‘qnashuvini hal etish, audit, himoyalangan arxiv va zaxiradan tiklash sinovi.
 - [ ] Katta GIS hududlari, dasturlararo almashinuv, navbatdagi hisoblar va ixtisoslashgan AI agentlarini orkestratsiya qilish. Maxfiy materiallarni ulashdan oldin ruxsat va ma’lumot chegaralarini aniqlash.

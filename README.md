@@ -2,6 +2,18 @@
 
 JEYA Project — yer chegarasi va o‘zbekcha topshiriqdan uchta bosh reja variantini tayyorlaydigan oflayn dastur. Tanlangan binoning konturini chizing, har qavatga xonalar, eshik, deraza va zinapoya joylashtiring, tom va poydevorni sozlang. Shu modeldan qavat chizmalari, 3D ko‘rinish va BIM jadvalini oling.
 
+## VII bosqich · Elastik tayanchlar va ustun tugunlari
+
+[JEYA-Turgunlik.zip](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Turgunlik.zip) · [Bitta HTML fayl](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Turgunlik.html) · [23 varaqli A3 albom](examples/Chinor-Turgunlik-A3.pdf) · [JSON v8](examples/chinor-turgunlik.json) · [Hisob usullari va manbalar](TURGUNLIK.md)
+
+1. **JEYA-Turgunlik.html** faylini oching. Yuqoridagi loyiha nomini bosing va **Zamin turg‘unligi** ni tanlang. Mavjud bino uchun **Muhandislik → Zamin / KR → Turg‘unlik** da elastik tayanchlarni yoqing.
+2. Grunt, yuk birikmalari va materiallarni tekshiring. Tayanchni tanlang. ZT varaqlarida siljish, cho‘kish, reaksiyalar, vertikal yuk ko‘tarish, sirpanish va chetga nisbatan momentlarni ko‘ring. **Tugunlar** bo‘limi tanlangan ustun kesimini, to‘g‘ri ankerlash imkonini va qo‘shimcha po‘lat miqdorini ko‘rsatadi.
+3. **Chizmalar** da 5 ta KR, 7 ta H, 5 ta PT, 4 ta ZT va 2 ta TU varag‘i bor. Bu sonlar «Chinor» misoliga tegishli. ZIP tarkibida oflayn dastur, tahrirlanadigan loyiha, SVG, A3 HTML, CSV, DXF va qo‘llanmalar bor. PDF yuqorida alohida berilgan.
+
+**Qurilish uchun yaroqsiz.** Namuna parametrlari shartli. L shaklli konturdan tashqaridagi ikki element hisobga kirmagan. Elastik tayanchlar statik modelda ishlaydi. Spektr bikr tayanchlarda qoladi. Seysmik zamin qarshiligi, to‘liq ag‘darilish va siljish sirtlari, seysmik tugunlar hamda obyekt geologiyasi alohida muhandislik tekshiruvini talab qiladi.
+
+![Chinor · Ustun bilan taglik tutashuvining kesimi](examples/chinor-turgunlik.png)
+
 ## VI bosqich · Taglik armaturasi
 
 [JEYA-Taglik.zip](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Taglik.zip) · [Bitta HTML fayl](https://github.com/javohirtojiddinov/jeya/raw/refs/heads/feature/jeya-project/downloads/JEYA-Taglik.html) · [17 varaqli A3 albomi](examples/Chinor-Taglik-A3.pdf) · [JSON v7](examples/chinor-taglik.json) · [Hisob usullari va manbalar](TAGLIK.md)
@@ -202,6 +214,7 @@ python -m pip install numpy scipy
 python checks/space.py
 python checks/site.py
 python checks/padrc.py
+python checks/stability.py
 ```
 
 DXF ni mustaqil tekshirish uchun Python va ezdxf kerak.
